@@ -73,11 +73,11 @@ hl.window_rule({
     float = true,
 })
 
--- Close rofi on any Super + key combo.
--- Existing binds still run; multiple binds on one key fire top to bottom.
+-- modules/rofi-close.lua
+-- Needs programs.lua loaded first (uses mainMod).
 local close = hl.dsp.exec_cmd("pkill -x rofi")
 
-local skip = { SPACE = true }   -- your launcher key, so it can still toggle rofi
+local skip = { SPACE = true }   -- set to the key your launcher bind uses in keybinds.lua
 
 local keys = {
     "Return", "Tab", "grave", "minus", "equal", "comma", "period", "slash",
@@ -89,16 +89,16 @@ for n = 0, 9 do keys[#keys + 1] = tostring(n) end
 for n = 1, 12 do keys[#keys + 1] = "F" .. n end
 
 local mods = {
-    "SUPER",
-    "SUPER + SHIFT",
-    "SUPER + CTRL",
-    "SUPER + ALT",
-    "SUPER + SHIFT + CTRL",
+    mainMod,
+    mainMod .. " + SHIFT",
+    mainMod .. " + CTRL",
+    mainMod .. " + ALT",
+    mainMod .. " + SHIFT + CTRL",
 }
 
 for _, m in ipairs(mods) do
     for _, k in ipairs(keys) do
-        if not (m == "SUPER" and skip[k]) then
+        if not (m == mainMod and skip[k]) then
             hl.bind(m .. " + " .. k, close)
         end
     end

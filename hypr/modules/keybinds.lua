@@ -13,7 +13,7 @@ local function sup(key) return mainMod .. " + " .. key end
 local function run(cmd) return hl.dsp.exec_cmd(cmd) end
 
 -- Apps and shell
-bind(sup("Space"),     run("pgrep -x rofi && pkill -x rofi || rofi -show drun"))
+bind(sup("Space"),     run(menu))
 
 bind(sup("slash"),     run(ide))
 bind(sup("Return"),    run(terminal))

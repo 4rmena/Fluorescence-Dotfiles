@@ -4,8 +4,10 @@
 
 hl.layer_rule({
     match = { namespace = "rofi" },
+    animation = "fade",
+    ignore_alpha = 0.00,
     blur = true,
-    ignore_alpha = 0.15,
+    dim_around = true
 })
 
 -- Opacity rules for all windows except fullscreen
@@ -70,3 +72,34 @@ hl.window_rule({
     match = { title = "^(Save File)$" },
     float = true,
 })
+
+-- Close rofi on any Super + key combo.
+-- Existing binds still run; multiple binds on one key fire top to bottom.
+local close = hl.dsp.exec_cmd("pkill -x rofi")
+
+local skip = { SPACE = true }   -- your launcher key, so it can still toggle rofi
+
+local keys = {
+    "Return", "Tab", "grave", "minus", "equal", "comma", "period", "slash",
+    "semicolon", "apostrophe", "bracketleft", "bracketright", "backslash",
+    "BackSpace", "left", "right", "up", "down", "mouse_down", "mouse_up",
+}
+for c = string.byte("a"), string.byte("z") do keys[#keys + 1] = string.char(c) end
+for n = 0, 9 do keys[#keys + 1] = tostring(n) end
+for n = 1, 12 do keys[#keys + 1] = "F" .. n end
+
+local mods = {
+    "SUPER",
+    "SUPER + SHIFT",
+    "SUPER + CTRL",
+    "SUPER + ALT",
+    "SUPER + SHIFT + CTRL",
+}
+
+for _, m in ipairs(mods) do
+    for _, k in ipairs(keys) do
+        if not (m == "SUPER" and skip[k]) then
+            hl.bind(m .. " + " .. k, close)
+        end
+    end
+end

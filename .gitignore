@@ -4,5 +4,6 @@
 !/quickshell
 !/fish
 !/kitty
+!/rofi
 fish/fish_variables
 *.log

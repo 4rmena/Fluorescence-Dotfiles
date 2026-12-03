@@ -7,6 +7,7 @@ mainMod  = "SUPER"
 terminal = "kitty"
 browser  = "brave"
 ide      = "code"
+menu     = "./.config/rofi/type-1/launcher.sh"
 
 -- Notion runs as a browser app window.
 notion = browser .. " --app=https://app.notion.com"

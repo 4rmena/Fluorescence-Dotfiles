@@ -12,7 +12,7 @@
 ## style-11    style-12    style-13    style-14    style-15
 
 dir="$HOME/.config/rofi/type-1"
-theme='style-3'
+theme='main'
 
 ## Run
 pkill rofi || rofi \

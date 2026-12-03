@@ -1,0 +1,12 @@
+{
+  "barItemGap": 25,
+  "barDateFormat": "d MMM",
+  "barWorkspaceCount": 3,
+  "barSpecials": [
+    "music",
+    "notion",
+    "sysmon",
+    "communication"
+  ],
+  "dashboardKeepAliveMs": 20000
+}

@@ -1,0 +1,8 @@
+/*
+!/.gitignore
+!/hypr
+!/quickshell
+!/fish
+!/kitty
+fish/fish_variables
+*.log

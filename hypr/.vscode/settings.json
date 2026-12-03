@@ -1,0 +1,11 @@
+{
+  "Lua.workspace.library": [
+    "/usr/share/hypr/stubs"
+  ],
+  "Lua.diagnostics.globals": [
+    "hl"
+  ],
+  "Lua.diagnostics.disable": [
+    "lowercase-global"
+  ]
+}

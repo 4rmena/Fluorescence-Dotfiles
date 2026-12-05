@@ -2,8 +2,14 @@
 !/.gitignore
 !/hypr
 !/quickshell
-!/fish
+!/zsh
 !/kitty
 !/rofi
+!/starship
+!/fastfetch
 fish/fish_variables
+zsh/.zsh_history
+zsh/.zcompdump
+hypr/.claude/
+quickshell/.qmlls.ini
 *.log

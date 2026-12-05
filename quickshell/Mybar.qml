@@ -159,7 +159,6 @@ PanelWindow {
         readonly property color specialOccupiedColor: '#ffffff'
         readonly property var specials: [
             { name: "music",         label: "Music"          },
-            { name: "notion",        label: "Notion"         },
             { name: "sysmon",        label: "System"         },
             { name: "communication", label: "Communication"  },
         ]

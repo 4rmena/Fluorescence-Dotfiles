@@ -4,7 +4,8 @@ hl.config({
     general = {
 
         layout = "dwindle",
-
+        resize_on_border = true,
+        allow_tearing = false,
         border_size = 0,
         gaps_in = 1,
         gaps_out = {
@@ -13,12 +14,8 @@ hl.config({
             right = 8,
             left = 8,
         },
-        
-        resize_on_border = true,
-        allow_tearing = false,
-
     },
-
+    
     dwindle = { 
         force_split = 2, 
         preserve_split = true,

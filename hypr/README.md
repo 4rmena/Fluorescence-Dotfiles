@@ -18,7 +18,7 @@ Hyprland's Lua config, split into one entry point plus small single-purpose modu
 ├── README.md                 this file
 │
 ├── modules/                  every setting lives here, one concern per file
-│   ├── programs.lua          shared globals: mainMod, terminal, browser, ide, notion
+│   ├── programs.lua          shared globals: mainMod, terminal, browser, ide, menu
 │   ├── environment.lua       hl.env(...) variables, applied before anything launches
 │   ├── startup.lua           hl.on("hyprland.start", ...) — long-running daemons/helpers
 │   ├── input.lua             keyboard layout, mouse/touchpad feel, cursor behaviour
@@ -47,14 +47,17 @@ Hyprland's Lua config, split into one entry point plus small single-purpose modu
 ├── xdph.conf                 xdg-desktop-portal-hyprland config — stays at root,
 │                             the portal hardcodes this location
 └── .vscode/
-    └── settings.json         points the Lua language server at /usr/share/hypr/stubs
-                              so hl.* gets completions and no false errors
+    └── settings.json         the only Lua language-server config: stubs library +
+                              hl global + lowercase-global disabled
 ```
 
 Only three files are loaded by Hyprland by name: `hyprland.lua` (the config),
 `hypridle.conf` (by hypridle), and `xdph.conf` (by the portal). Everything under
 `modules/` is reached through `require`, so it can be renamed or reorganised freely
 as long as the requires are updated.
+
+`.claude/worktrees/` holds agent worktrees. It is gitignored and is a **separate
+copy** of the config — edits made there never reach the live files.
 
 ---
 
@@ -114,7 +117,8 @@ Order is meaningful in `hyprland.lua`. Current order and the reason for it:
 The requires are the whole config code path — there are no runtime `dofile`s left.
 `monitors.lua` reads `/sys/class/power_supply/ADP0/online` directly instead of
 loading generated state, so the mode it picks is fixed at config-load time. Changing
-AC state therefore needs a config reload to take effect.
+AC state therefore needs a fresh config load to take effect — which is what
+`refresh-rate.sh` does, via `hyprctl eval`, rather than a full reload.
 
 Rules of thumb:
 
@@ -159,13 +163,16 @@ require("modules.workspaces")
 Put it before `keybinds` if binds depend on it, before `startup` if `hl.env`-like,
 and after `programs` if it reads `mainMod` or `terminal`.
 
-### 3. Reload and check
+### 3. Check it loaded
 
 ```bash
-hyprctl reload
 hyprctl configerrors          # must print nothing
 hyprctl -j binds | python3 -c 'import json,sys; print(len(json.load(sys.stdin)))'
 ```
+
+Prefer logging out and back in over `hyprctl reload` — a reload has broken a
+keybind here before. If a reload is unavoidable, re-test the binds you rely on
+straight after it, not just `configerrors`.
 
 `hyprctl configerrors` only reports load-time failures — a module that loads but
 sets nothing is silent. Confirm the actual effect with `hyprctl getoption`:
@@ -181,9 +188,10 @@ hyprctl getoption decoration:rounding
 
 ### 4. Track the path
 
-If the file is new, `git mv` did not cover it — check `git status` and `git add` it.
-The live config reaches the modules through a single symlink
-(`~/.config/hypr/modules` → this repo's `modules/`), so no per-file link is needed.
+`~/.config` is the git repo and there are no symlinks: the files under
+`~/.config/hypr/` are the live files, so an edit is live on the next start with no
+copy or link step. If the file is new, `git add` it — `git status` will show it as
+untracked.
 
 ---
 
@@ -258,7 +266,7 @@ grep for the old name — `require` calls and dispatch strings both embed it.
 | monitor modes, positions, scale | `monitors.lua` |
 | float/opacity/placement rules | `rules.lua` |
 | a keybind | `keybinds.lua` |
-| a scratchpad app or its toggle key | `specialworkspaces.lua` |
+| a scratchpad app or its toggle key | `specialworkspaces.lua`, plus a matching `special_float(...)` in `rules.lua` |
 | a shell helper | `scripts/` (lock/suspend scripts in `scripts/lock/`) |
 
 `decorations.lua` is the single owner of `general.*`, `decoration.*`, `render.*` and
@@ -288,12 +296,20 @@ The module generates the window rules from this table, and `keybinds.lua` turns 
 `key` into a bind automatically — no second edit needed. Get the class name with
 `hyprctl clients` while the app is open.
 
+Add a matching `special_float("name", "Class")` call in `rules.lua` if you want the
+window floated, centred and sized to 1536x864 instead of tiled. The two lists are
+independent — a `specials` entry without a `special_float` works, it just tiles.
+Removing an entry from `specials` does **not** remove its `special_float` rule; check
+both when deleting a workspace.
+
 ---
 
 ## Adding a keybind
 
 All binds go in `keybinds.lua`, which wraps `hl.bind` in `pcall` so one bad key string
-does not kill the rest of the config:
+does not kill the rest of the config. Static binds plus the workspace and
+special-workspace loops produce **68** binds in total — that number is the fastest
+sanity check after a change.
 
 ```lua
 bind(sup("Return"), run(terminal))
@@ -319,7 +335,3 @@ working on something else.
    sysfs file every 5s and re-applies the mode via `hyprctl eval` on AC changes. Both
    agree today, but they are independent implementations of the same decision — change
    one and they silently disagree. Pick one.
-2. `hyprlock.conf` is unused (the lockscreen is Quickshell) and `source`s a file that
-   no longer exists (`hyprlock-colors.conf`).
-3. `scripts/now-playing.sh` and `scripts/password-cursor.sh` are tracked in git but
-   referenced by nothing.

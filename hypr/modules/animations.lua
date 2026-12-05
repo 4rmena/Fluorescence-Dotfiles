@@ -1,33 +1,45 @@
--- Bezier curves
-hl.curve("easeOut",     { type = "bezier", points = { {0.0, 0.0},  {0.58, 1.0} } })
-hl.curve("easeOutExpo", { type = "bezier", points = { {0.16, 1.0}, {0.3, 1.0} } })
-hl.curve("easeInExpo",  { type = "bezier", points = { {0.3, 1},    {0.16, 1} } })
+-- ~/.config/hypr/modules/animations.lua
+local function curve(name, p1, p2)
+    hl.curve(name, { type = "bezier", points = { p1, p2 } })
+end
 
-hl.curve("wpCurve", { type = "bezier", points = { {0.16, 1.0}, {0.16, 1.0} } })
+local function animate(leaf, speed, bezier, style)
+    hl.animation({ leaf = leaf, enabled = true, speed = speed, bezier = bezier, style = style })
+end
 
--- Animations
-hl.animation({  leaf = "global",     enabled = true, speed = 4.0, bezier = "default"  })
+-- Curves --
 
-hl.animation({  leaf = "windowsIn",   enabled = true, speed = 2.0, bezier = "default",  style = "popin"  })
-hl.animation({  leaf = "windowsOut",  enabled = true, speed = 2.0, bezier = "easeOut",  style = "popin"  })
-hl.animation({  leaf = "windowsMove", enabled = true, speed = 6.0,   bezier = "easeInExpo"  })
+curve("easeOut",     { 0.0,  0.0 }, { 0.58, 1.0 })
+curve("easeOutExpo", { 0.16, 1.0 }, { 0.3,  1.0 })
+curve("easeInExpo",  { 0.3,  1.0 }, { 0.16, 1.0 })
+curve("wpCurve",     { 0.16, 1.0 }, { 0.16, 1.0 })
 
-hl.animation({  leaf = "workspacesIn",  enabled = true, speed = 4.5, bezier = "wpCurve", style = "slidefade"  })
-hl.animation({  leaf = "workspacesOut", enabled = true, speed = 4.5, bezier = "wpCurve", style = "slidefade"  })
+curve("new",         { 0.2,  1.0 }, { 0.50, 1.0 })
 
--- Special workspace presets, applied by special-workplaces.lua at toggle time.
+animate("global", 4.0, "default")
+
+animate("windowsIn",   2.0, "easeOutExpo", "popin 100%")
+animate("windowsOut",  1.0, "easeOutExpo", "popin 100%")
+animate("windowsMove", 3.5, "new")
+animate("fadeOut",     1.0, "easeOut")
+
+animate("workspacesIn",  4.5, "wpCurve", "slidefade")
+animate("workspacesOut", 4.5, "wpCurve", "slidefade")
+
+animate("layersIn",  2.5, "easeOutExpo")
+animate("layersOut", 2.0, "easeOutExpo")
+
 local M = {}
 
 M.special = {
-    open       = { enabled = true,  speed = 8, bezier = "easeOutExpo", style = "slidefadevert top" },
-    close      = { enabled = true,  speed = 6, bezier = "easeInExpo",  style  = "slidefadevert bottom" },
-    switch_in  = { enabled = true,  speed = 12, bezier = "default", style = "fade" },
-    switch_out = { enabled = true,  speed = 12, bezier = "default", style = "fade" },
+    open       = { speed = 8,  bezier = "easeOutExpo", style = "slidefadevert top" },
+    close      = { speed = 8,  bezier = "easeInExpo",  style = "slidefadevert bottom" },
+    switch_in  = { speed = 12, bezier = "default",     style = "fade" },
+    switch_out = { speed = 12, bezier = "default",     style = "fade" },
 }
 
 function M.apply(leaf, p)
-    hl.animation({ leaf = leaf, enabled = p.enabled, speed = p.speed,
-                   bezier = p.bezier, style = p.style })
+    animate(leaf, p.speed, p.bezier, p.style)
 end
 
 return M

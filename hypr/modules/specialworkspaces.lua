@@ -16,15 +16,6 @@ local specials = {
             discord = { match = { { class = "discord" } }, command = { "discord" } },
         },
     },
-    notion = {
-        key  = mainMod .. " + N",
-        apps = {
-            notion = {
-                match   = { { class = "brave-app.notion.com__-Default" } },
-                command = { browser, "--app=https://app.notion.com" },
-            },
-        },
-    },
     sysmon = {
         key  = "CTRL + SHIFT + Escape",
         apps = {

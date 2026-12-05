@@ -42,7 +42,8 @@ if status is-interactive
     # Ensure local bin is in PATH for this shell instance if UWSM hasn't loaded it yet
     fish_add_path /home/zenlytic/.local/bin
 
-    # Initialize Oh My Posh for Fish
-    oh-my-posh init fish --config ~/.config/oh-my-posh/my_custom_theme.omp.json | source
+    # ~/.zshrc
+
+    eval "$(starship init zsh)"
 
 end

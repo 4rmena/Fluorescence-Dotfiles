@@ -7,7 +7,6 @@ hl.layer_rule({
     animation = "fade",
     ignore_alpha = 0.00,
     blur = true,
-    dim_around = true
 })
 
 -- Opacity rules for all windows except fullscreen
@@ -30,8 +29,6 @@ end
 special_float("spotify",  "Spotify")
 special_float("discord",  "discord")
 special_float("code",     "code-oss")
-special_float("notion", "brave-app.notion.com__-Default")
-
 
 hl.window_rule({  match = { class = "kitty" }, suppress_event = "maximize",  })
 
@@ -73,33 +70,8 @@ hl.window_rule({
     float = true,
 })
 
--- modules/rofi-close.lua
--- Needs programs.lua loaded first (uses mainMod).
-local close = hl.dsp.exec_cmd("pkill -x rofi")
-
-local skip = { SPACE = true }   -- set to the key your launcher bind uses in keybinds.lua
-
-local keys = {
-    "Return", "Tab", "grave", "minus", "equal", "comma", "period", "slash",
-    "semicolon", "apostrophe", "bracketleft", "bracketright", "backslash",
-    "BackSpace", "left", "right", "up", "down", "mouse_down", "mouse_up",
-}
-for c = string.byte("a"), string.byte("z") do keys[#keys + 1] = string.char(c) end
-for n = 0, 9 do keys[#keys + 1] = tostring(n) end
-for n = 1, 12 do keys[#keys + 1] = "F" .. n end
-
-local mods = {
-    mainMod,
-    mainMod .. " + SHIFT",
-    mainMod .. " + CTRL",
-    mainMod .. " + ALT",
-    mainMod .. " + SHIFT + CTRL",
-}
-
-for _, m in ipairs(mods) do
-    for _, k in ipairs(keys) do
-        if not (m == mainMod and skip[k]) then
-            hl.bind(m .. " + " .. k, close)
-        end
-    end
-end
+hl.window_rule({
+    name = "idle-inhibit-fullscreen",
+    match = { class = ".*" },
+    idle_inhibit = "fullscreen",
+})

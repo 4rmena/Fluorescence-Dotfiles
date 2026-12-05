@@ -1,6 +1,6 @@
 -- ~/.config/hypr/hyprland.lua
 
--- Globals other modules read (mainMod, terminal, browser, ide, notion).
+-- Globals other modules read (mainMod, terminal, browser, ide).
 require("modules.programs")
 
 -- Environment must be set before any program starts.

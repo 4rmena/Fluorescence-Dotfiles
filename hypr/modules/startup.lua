@@ -18,6 +18,8 @@ hl.on("hyprland.start", function()
     -- Quickshell bar
     hl.exec_cmd("sleep 2 && QSG_RENDER_LOOP=basic QS_ICON_THEME=Papirus qs")
 
+    hl.exec_cmd("gnome-keyring-daemon --start --components=secrets")
+
     -- Adaptive refresh rate (AC vs battery)
     hl.exec_cmd("~/.config/hypr/scripts/refresh-rate.sh")
 

@@ -1,6 +1,35 @@
 -- ~/.config/hypr/modules/keybinds.lua
 local home = os.getenv("HOME")
 
+---------------------------------------------------------------------------
+-- CONFIG: tweak values here
+---------------------------------------------------------------------------
+local CONFIG = {
+    resize_step = 40,                       -- px per CTRL+H/J/K/L press
+
+    -- Floating presets: fraction of the monitor, window is centered
+    float_large = { w = 0.80,  h = 0.80 },  -- SUPER + ,
+    float_small = { w = 0.425, h = 0.39 },  -- SUPER + .
+
+    zoom = {
+        min         = 1.0,
+        max         = 1.5,
+        wheel_step  = 0.5,                  -- mouse wheel
+        key_step    = 0.3,                  -- keypad +/-
+    },
+
+    paths = {
+        lock       = "~/.config/hypr/scripts/lock/lock.sh",
+        opacity    = home .. "/.config/hypr/scripts/opacity.sh",
+        screenshot = home .. "/.config/hypr/scripts/screenshot-area.sh",
+        pictures   = home .. "/Pictures",
+    },
+}
+
+---------------------------------------------------------------------------
+-- HELPERS
+---------------------------------------------------------------------------
+
 -- A bad key string must not take the rest of the config down with it.
 local function bind(keys, ...)
     local ok, err = pcall(hl.bind, keys, ...)
@@ -12,95 +41,108 @@ end
 local function sup(key) return mainMod .. " + " .. key end
 local function run(cmd) return hl.dsp.exec_cmd(cmd) end
 
--- Apps and shell
-bind(sup("Space"),     run(menu))
+local REPEAT = { repeating = true }
+local LOCKED = { locked = true }
+local LOCKED_REPEAT = { locked = true, repeating = true }
 
-bind(sup("slash"),     run(ide))
-bind(sup("Return"),    run(terminal))
-bind(sup("B"),         run(browser))
-bind(sup("E"),         run("kitty -e yazi"))
+-- Toggle floating; when it becomes floating, resize to a fraction of the
+-- monitor and center it.
+local function float_centered(size)
+    return function()
+        hl.dispatch(hl.dsp.window.float({ action = "toggle" }))
 
-bind(sup("ALT + L"),   run("~/.config/hypr/scripts/lock/lock.sh"))
+        local win = hl.get_active_window()
+        local mon = hl.get_active_monitor()
+        if win == nil or not win.floating or mon == nil then return end
 
-bind(sup("O"),         run(home .. "/.config/hypr/scripts/opacity.sh"))
+        local w = math.floor(mon.width  * size.w)
+        local h = math.floor(mon.height * size.h)
+        local x = (mon.x or 0) + math.floor((mon.width  - w) / 2)
+        local y = (mon.y or 0) + math.floor((mon.height - h) / 2)
 
-bind(sup("V"),         run("pgrep -x rofi >/dev/null && pkill -x rofi || cliphist list | rofi -dmenu -p '' | cliphist decode | wl-copy"))
+        hl.dispatch(hl.dsp.window.resize({ x = w, y = h, relative = false }))
+        hl.dispatch(hl.dsp.window.move({ x = x, y = y, relative = false }))
+    end
+end
 
-bind(sup("SHIFT + C"), run("/usr/bin/freecode"))
+-- Change cursor zoom by `delta`, clamped to [min, max].
+local function zoom(delta)
+    return function()
+        local z = CONFIG.zoom
+        local value = hl.get_config("cursor:zoom_factor") + delta
+        value = math.max(z.min, math.min(z.max, value))
+        hl.config({ cursor = { zoom_factor = value } })
+    end
+end
 
--- Windows
+---------------------------------------------------------------------------
+-- APPS AND SHELL
+---------------------------------------------------------------------------
+local apps = {
+    { "Space",     run(menu) },
+    { "slash",     run(ide) },
+    { "Return",    run(terminal) },
+    { "B",         run(browser) },
+    { "E",         run("kitty -e yazi") },
+    { "ALT + L",   run(CONFIG.paths.lock) },
+    { "O",         run(CONFIG.paths.opacity) },
+    { "SHIFT + C", run("/usr/bin/freecode") },
+    { "V",         run("pgrep -x rofi >/dev/null && pkill -x rofi"
+                    .. " || cliphist list | rofi -dmenu -p '' | cliphist decode | wl-copy") },
+}
+for _, b in ipairs(apps) do bind(sup(b[1]), b[2]) end
+
+---------------------------------------------------------------------------
+-- WINDOWS
+---------------------------------------------------------------------------
 bind(sup("Q"), hl.dsp.window.close())
 bind(sup("F"), hl.dsp.window.fullscreen({ mode = 0 }))
 bind(sup("mouse:272"), hl.dsp.window.drag(),   { mouse = true })
 bind(sup("mouse:273"), hl.dsp.window.resize(), { mouse = true })
 
-bind(sup("H"), hl.dsp.focus({ direction = "left" }))
-bind(sup("J"), hl.dsp.focus({ direction = "down" }))
-bind(sup("K"), hl.dsp.focus({ direction = "up" }))
-bind(sup("L"), hl.dsp.focus({ direction = "right" }))
+bind(sup("comma"),  float_centered(CONFIG.float_large))
+bind(sup("period"), float_centered(CONFIG.float_small))
 
-bind(sup("SHIFT + H"), hl.dsp.window.move({ direction = "left" }))
-bind(sup("SHIFT + J"), hl.dsp.window.move({ direction = "down" }))
-bind(sup("SHIFT + K"), hl.dsp.window.move({ direction = "up" }))
-bind(sup("SHIFT + L"), hl.dsp.window.move({ direction = "right" }))
+-- Vim-style directions: focus / move / resize
+local directions = {
+    { key = "H", name = "left",  dx = -1, dy =  0 },
+    { key = "J", name = "down",  dx =  0, dy =  1 },
+    { key = "K", name = "up",    dx =  0, dy = -1 },
+    { key = "L", name = "right", dx =  1, dy =  0 },
+}
+local step = CONFIG.resize_step
+for _, d in ipairs(directions) do
+    bind(sup(d.key),               hl.dsp.focus({ direction = d.name }))
+    bind(sup("SHIFT + " .. d.key), hl.dsp.window.move({ direction = d.name }))
+    bind(sup("CTRL + " .. d.key),  hl.dsp.window.resize({ x = d.dx * step, y = d.dy * step }), REPEAT)
+end
 
-bind(sup("CTRL + H"), hl.dsp.window.resize({ x = -40, y = 0 }), { repeating = true })
-bind(sup("CTRL + L"), hl.dsp.window.resize({ x = 40, y = 0 }),  { repeating = true })
-bind(sup("CTRL + K"), hl.dsp.window.resize({ x = 0, y = -40 }), { repeating = true })
-bind(sup("CTRL + J"), hl.dsp.window.resize({ x = 0, y = 40 }),  { repeating = true })
-
--- Float toggle, then center at 80% of the monitor when it becomes floating
-bind(sup("comma"), function()
-    hl.dispatch(hl.dsp.window.float({ action = "toggle" }))
-    local w = hl.get_active_window()
-    if w ~= nil and w.floating then
-        local mon = hl.get_active_monitor()
-        if mon ~= nil then
-            local target_w = math.floor(mon.width * 0.8)
-            local target_h = math.floor(mon.height * 0.8)
-            hl.dispatch(hl.dsp.window.resize({ x = target_w, y = target_h, relative = false }))
-            local target_x = (mon.x or 0) + math.floor((mon.width - target_w) / 2)
-            local target_y = (mon.y or 0) + math.floor((mon.height - target_h) / 2)
-            hl.dispatch(hl.dsp.window.move({ x = target_x, y = target_y, relative = false }))
-        end
-    end
-end)
-
-bind(sup("period"), function()
-    hl.dispatch(hl.dsp.window.float({ action = "toggle" }))
-    local w = hl.get_active_window()
-    if w ~= nil and w.floating then
-        local mon = hl.get_active_monitor()
-        if mon ~= nil then
-            local target_w = math.floor(mon.width * 0.415)
-            local target_h = math.floor(mon.height * 0.39)
-            hl.dispatch(hl.dsp.window.resize({ x = target_w, y = target_h, relative = false }))
-            local target_x = (mon.x or 0) + math.floor((mon.width - target_w) / 2)
-            local target_y = (mon.y or 0) + math.floor((mon.height - target_h) / 2)
-            hl.dispatch(hl.dsp.window.move({ x = target_x, y = target_y, relative = false }))
-        end
-    end
-end)
-
--- Workspaces
+---------------------------------------------------------------------------
+-- WORKSPACES (SUPER+1..9,0 -> 1..10)
+---------------------------------------------------------------------------
 for i = 1, 10 do
     local key = i % 10
     bind(sup(key),               hl.dsp.focus({ workspace = i }))
     bind(sup("SHIFT + " .. key), hl.dsp.window.move({ workspace = i }))
 end
 
--- Screenshots (the special key on my keyboard, as before)
-bind("0x1008127a",        run("sh -c 'file=" .. home .. "/Pictures/$(date +%s).png; grim \"$file\"; wl-copy < \"$file\"'"))
-bind("SHIFT + 0x1008127a", run(home .. "/.config/hypr/scripts/screenshot-area.sh"))
+---------------------------------------------------------------------------
+-- SCREENSHOTS
+---------------------------------------------------------------------------
+-- The special key on my keyboard: full screen, saved + copied
+bind("0x1008127a", run(
+    "sh -c 'file=" .. CONFIG.paths.pictures .. "/$(date +%s).png;"
+    .. " grim \"$file\"; wl-copy < \"$file\"'"))
+bind("SHIFT + 0x1008127a", run(CONFIG.paths.screenshot))
 
--- Screenshot to clipboard only (nothing saved to disk)
+-- Clipboard only (nothing saved to disk)
 bind(sup("SHIFT + S"), run("sh -c 'region=$(slurp) || exit 0; grim -g \"$region\" - | wl-copy'"))
 bind(sup("CTRL + S"),  run("sh -c 'grim - | wl-copy'"))
 
--- System
-bind(sup("SHIFT + E"), hl.dsp.exit())
-
-bind(sup("R"), run([==[bash -c '
+---------------------------------------------------------------------------
+-- SCREEN RECORDING (toggle with SUPER + R)
+---------------------------------------------------------------------------
+local record_toggle = [==[bash -c '
 PIDFILE="${XDG_RUNTIME_DIR:-/tmp}/gsr.pid"
 if [ -f "$PIDFILE" ] && kill -0 "$(cat "$PIDFILE")" 2>/dev/null; then
     kill -INT "$(cat "$PIDFILE")"
@@ -112,36 +154,40 @@ else
     gpu-screen-recorder -w "${MON:-screen}" -f 60 -a default_output -o "$DIR/$(date +%Y-%m-%d_%H-%M-%S).mp4" &
     echo $! > "$PIDFILE"
 fi
-']==]))
+']==]
+bind(sup("R"), run(record_toggle))
 
--- Zoom
-local function zoomfunction(value)
-    local zoomvalue = hl.get_config("cursor:zoom_factor")
-    if (zoomvalue + value) > 1.5 then
-        hl.config({ cursor = { zoom_factor = 1.5 } })
-    elseif (zoomvalue + value) < 1.0 then
-        hl.config({ cursor = { zoom_factor = 1.0 } })
-    else
-        hl.config({ cursor = { zoom_factor = zoomvalue + value } })
-    end
-end
-bind(sup("mouse_down"), function() zoomfunction(-0.5) end, { repeating = true })
-bind(sup("mouse_up"),   function() zoomfunction(0.5) end,  { repeating = true })
-bind(sup("code:82"),    function() zoomfunction(-0.3) end, { repeating = true })
-bind(sup("code:86"),    function() zoomfunction(0.3) end,  { repeating = true })
+---------------------------------------------------------------------------
+-- SYSTEM
+---------------------------------------------------------------------------
+bind(sup("SHIFT + E"), hl.dsp.exit())
 
--- Hardware keys
-bind("XF86MonBrightnessUp",   run("brightnessctl set 5%+"), { locked = true, repeating = true })
-bind("XF86MonBrightnessDown", run("brightnessctl set 5%-"), { locked = true, repeating = true })
-bind("XF86AudioRaiseVolume",  run("wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%+"), { locked = true, repeating = true })
-bind("XF86AudioLowerVolume",  run("wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-"), { locked = true, repeating = true })
-bind("XF86AudioMute", run("wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"), { locked = true })
-bind("XF86AudioPlay", run("playerctl play-pause"), { locked = true })
-bind("XF86AudioNext", run("playerctl next"),       { locked = true })
-bind("XF86AudioPrev", run("playerctl previous"),   { locked = true })
+-- Cursor zoom
+bind(sup("mouse_down"), zoom(-CONFIG.zoom.wheel_step), REPEAT)
+bind(sup("mouse_up"),   zoom( CONFIG.zoom.wheel_step), REPEAT)
+bind(sup("code:82"),    zoom(-CONFIG.zoom.key_step),   REPEAT)
+bind(sup("code:86"),    zoom( CONFIG.zoom.key_step),   REPEAT)
 
--- Special workspaces: the table lives in specialworkspaces.lua, the keys here.
+---------------------------------------------------------------------------
+-- HARDWARE KEYS
+---------------------------------------------------------------------------
+local hardware = {
+    { "XF86MonBrightnessUp",   "brightnessctl set 5%+",                         LOCKED_REPEAT },
+    { "XF86MonBrightnessDown", "brightnessctl set 5%-",                         LOCKED_REPEAT },
+    { "XF86AudioRaiseVolume",  "wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%+",     LOCKED_REPEAT },
+    { "XF86AudioLowerVolume",  "wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-",     LOCKED_REPEAT },
+    { "XF86AudioMute",         "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle",    LOCKED },
+    { "XF86AudioPlay",         "playerctl play-pause",                          LOCKED },
+    { "XF86AudioNext",         "playerctl next",                                LOCKED },
+    { "XF86AudioPrev",         "playerctl previous",                            LOCKED },
+}
+for _, b in ipairs(hardware) do bind(b[1], run(b[2]), b[3]) end
+
+---------------------------------------------------------------------------
+-- SPECIAL WORKSPACES
+-- The table lives in specialworkspaces.lua, the keys are bound here.
 -- Dispatch goes through hyprctl so the bind itself stays declarative.
+---------------------------------------------------------------------------
 local specials = require("modules.specialworkspaces").specials
 for name, spec in pairs(specials) do
     bind(spec.key, run("hyprctl dispatch 'require(\"modules.specialworkspaces\").toggle(\"" .. name .. "\")'"))

@@ -18,7 +18,7 @@ curve("new",         { 0.2,  1.0 }, { 0.50, 1.0 })
 
 animate("global", 4.0, "default")
 
-animate("windowsIn",   2.0, "easeOutExpo", "popin 100%")
+animate("windowsIn",   8.0, "easeOutExpo", "popin 100%")
 animate("windowsOut",  1.0, "easeOutExpo", "popin 100%")
 animate("windowsMove", 3.5, "new")
 animate("fadeOut",     1.0, "easeOut")

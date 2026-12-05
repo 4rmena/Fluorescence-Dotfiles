@@ -20,8 +20,5 @@ hl.on("hyprland.start", function()
 
     hl.exec_cmd("gnome-keyring-daemon --start --components=secrets")
 
-    -- Adaptive refresh rate (AC vs battery)
-    hl.exec_cmd("~/.config/hypr/scripts/refresh-rate.sh")
-
     hl.exec_cmd("hypridle")
 end)

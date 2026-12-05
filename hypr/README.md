@@ -33,6 +33,7 @@ Hyprland's Lua config, split into one entry point plus small single-purpose modu
 │   └── specialworkspaces.lua scratchpad workspaces: app table, window rules, toggle()
 │
 ├── scripts/                  shell helpers called from binds, startup and hypridle
+│   ├── idle/                 gate.sh (AC/battery guard) + dim.sh (dim/restore)
 │   ├── lock/                 lock.sh, relock.sh, numlock-fix.sh (lock/suspend cycle)
 │   ├── opacity.sh            window opacity adjustments
 │   ├── screenshot-area.sh    region screenshot to clipboard/file
@@ -43,7 +44,8 @@ Hyprland's Lua config, split into one entry point plus small single-purpose modu
 │   └── oled.frag             screen shader: fades near-black to pure black
 │
 ├── hypridle.conf             idle/suspend daemon config — stays at root, hypridle's
-│                             default path; its lock_cmd points into scripts/lock/
+│                             default path. Every listener gates on AC/battery via
+│                             scripts/idle/gate.sh; lock_cmd points into scripts/lock/
 ├── xdph.conf                 xdg-desktop-portal-hyprland config — stays at root,
 │                             the portal hardcodes this location
 └── .vscode/
@@ -116,9 +118,10 @@ Order is meaningful in `hyprland.lua`. Current order and the reason for it:
 
 The requires are the whole config code path — there are no runtime `dofile`s left.
 `monitors.lua` reads `/sys/class/power_supply/ADP0/online` directly instead of
-loading generated state, so the mode it picks is fixed at config-load time. Changing
-AC state therefore needs a fresh config load to take effect — which is what
-`refresh-rate.sh` does, via `hyprctl eval`, rather than a full reload.
+loading generated state, so the mode it picks is fixed at config-load time. That
+covers login. Later AC/battery changes are handled outside the config by a udev rule
+(see "Refresh rate" below), which re-applies the mode with `hyprctl eval` — no
+resident process and no reload.
 
 Rules of thumb:
 
@@ -325,13 +328,75 @@ If a bind silently does nothing, check the reload output: the `pcall` prints
 
 ---
 
+## Idle behaviour
+
+`hypridle.conf` holds the timers; the scripts under `scripts/idle/` decide whether
+each one acts. Every listener is wrapped in `gate.sh`, which reads
+`/sys/class/power_supply/ADP0/online` and only runs the command if the power state
+matches its first argument (`ac` or `battery`). That is how one config expresses two
+different schedules.
+
+| Timeout | AC | Battery |
+|---|---|---|
+| 120s | — | dim to 10% |
+| 300s | dim to 10% | lock |
+| 330s | — | screen off |
+| 600s | — | suspend |
+| 900s | lock | — |
+| 930s | screen off | — |
+
+`dim.sh dim` saves the current brightness (`brightnessctl -s`) and drops to 10% only
+if it is currently above 10%; `dim.sh restore` restores the save and clears the flag.
+On battery, suspend happens before the 900s lock would, so the lock in that case
+comes from `before_sleep_cmd` rather than the timer.
+
+To add another power-dependent timer, copy a listener and pass `ac` or `battery` as
+`gate.sh`'s first argument. `gate.sh` is `exec`-based, so there is no wrapper process
+left behind.
+
+---
+
+## Refresh rate
+
+Refresh rate is decided in two places, both driven by
+`/sys/class/power_supply/ADP0/online`:
+
+| When | Where | How |
+|---|---|---|
+| Login / config load | `modules/monitors.lua` | reads the AC state and builds the mode string directly |
+| Plug / unplug | `/etc/udev/rules.d/99-refresh-rate.rules` → `/usr/local/bin/refresh-rate-udev.sh` → `scripts/refresh-rate.sh` | udev fires on the power_supply change; the wrapper finds the session and runs the script as the user |
+
+`refresh-rate.sh` is a **one-shot** script — no loop, no resident process. It reads the
+AC state, picks 144.00 or 60.00, and calls `hyprctl eval` once with an
+`hl.monitor(...)` line. The old 5-second poll was removed because it woke the system
+constantly for no benefit.
+
+`startup.lua` deliberately does **not** call it: `monitors.lua` already applies the
+right rate at login, so an exec-once would be redundant.
+
+Two constraints worth remembering:
+
+- The wrapper picks the **newest** `$XDG_RUNTIME_DIR/hypr` signature, so it assumes a
+  single Hyprland session. With two simultaneous sessions it can target the wrong one.
+- The mode string (`position`, `scale`, `cm`) is duplicated between `monitors.lua` and
+  `refresh-rate.sh`. Changing one will not update the other — see Open items.
+
+---
+
 ## Open items
 
 Known inconsistencies left in place deliberately. Do not "fix" these while
 working on something else.
 
-1. **Refresh rate has two owners.** `monitors.lua` picks 144/60Hz from the AC state at
-   config-load time, and `refresh-rate.sh` (started from `startup.lua`) polls the same
-   sysfs file every 5s and re-applies the mode via `hyprctl eval` on AC changes. Both
-   agree today, but they are independent implementations of the same decision — change
-   one and they silently disagree. Pick one.
+1. **The eDP-1 mode string lives in two places.** `monitors.lua` builds it from the AC
+   state at load, and `refresh-rate.sh` builds the same string for `hyprctl eval` on
+   plug/unplug. They agree today, but `position`, `scale` and `cm` are duplicated —
+   change one and the other silently disagrees. A single source of truth is wanted;
+   the cleanest option is for the script to read the non-rate fields back from
+   `hyprctl monitors -j` and only override the rate.
+2. **Both dim listeners share one flag file.** `dim.sh` writes
+   `$XDG_RUNTIME_DIR/idle-dimmed` and `brightnessctl -s` overwrites the saved value on
+   every call. Dim on battery, then plug in, and the AC listener saves the already
+   dimmed 10% as the restore point, so `on-resume` restores to 10% instead of the
+   original. Both `on-resume` handlers also call `restore` unconditionally; the first
+   one removes the flag, so the second is a no-op.

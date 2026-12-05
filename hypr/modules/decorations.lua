@@ -36,14 +36,10 @@ hl.config({
         },
         
         shadow = { enabled = false },
+
+        screen_shader = os.getenv("HOME") .. "/.config/hypr/shaders/oled.frag",
+
     },
 
     animations = { enabled = true },
-})
-
--- OLED-friendly shader: fades only near-black to pure black.
-hl.config({
-    decoration = {
-        screen_shader = os.getenv("HOME") .. "/.config/hypr/shaders/oled.frag",
-    },
 })

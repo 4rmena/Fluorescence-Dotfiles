@@ -130,10 +130,14 @@ end
 -- SCREENSHOTS
 ---------------------------------------------------------------------------
 -- The special key on my keyboard: full screen, saved + copied
-bind("0x1008127a", run(
-    "sh -c 'file=" .. CONFIG.paths.pictures .. "/$(date +%s).png;"
-    .. " grim \"$file\"; wl-copy < \"$file\"'"))
-bind("SHIFT + 0x1008127a", run(CONFIG.paths.screenshot))
+local PRTSC_KEYS = { "Print" }
+
+for _, key in ipairs(PRTSC_KEYS) do
+    bind(key, run(
+        "sh -c 'file=" .. CONFIG.paths.pictures .. "/$(date +%s).png;"
+        .. " grim \"$file\"; wl-copy < \"$file\"'"))
+    bind("SHIFT + " .. key, run(CONFIG.paths.screenshot))
+end
 
 -- Clipboard only (nothing saved to disk)
 bind(sup("SHIFT + S"), run("sh -c 'region=$(slurp) || exit 0; grim -g \"$region\" - | wl-copy'"))

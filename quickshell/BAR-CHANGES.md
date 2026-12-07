@@ -1,0 +1,253 @@
+# Bar.qml — change log since commit `fc6f713`
+
+Everything below is **uncommitted** working-tree state. `git diff HEAD -- quickshell/Bar.qml`
+is ~292 insertions / 207 deletions. No other file in this project changed
+(`hypr/modules/keybinds.lua` is modified but unrelated).
+
+**If you are picking this up: read the "Ground truth" section first — the original
+task brief describes a bar that no longer exists.**
+
+---
+
+## Ground truth (current state)
+
+| Thing | Current value |
+|---|---|
+| Font | `Archivo`, `fontSize: 16`, `fontWeight: 500` |
+| Numeral font | `"Noto Sans"` (hardcoded in the delegate) |
+| Logo font | `"Noto Sans Mono"`, `fontSize: 24` |
+| Logo glyph | `\uf385` (CachyOS), was `\uf303` (Arch) |
+| `fg` / `fgMid` / `fgDim` | `#ffffff` / `#b5b5b5` / `#707070` |
+| `yDefault` / `yLogo` / `yWorkspaces` | `-1` / `-3` / `-1` (were `2` / `3` / `5`) |
+| `maxWorkspaces` | 10 (was 6) |
+| Volume | **removed entirely** |
+| OpBar.qml | **does not exist** — only `Bar.qml` |
+| Active-window tile | implemented, fixed width 260, after the special labels |
+| Bar center | numeral workspaces; hidden unless a switch happened recently |
+
+The task brief's "Right side: volume, battery, status icons..." is stale — volume was
+deleted on request. The left side is now `logo → special labels → window tile`; the
+numerals are no longer on the left at all, they are centred on the bar.
+
+---
+
+## 1. Volume removed
+
+Deleted, not hidden:
+
+- `import Quickshell.Services.Pipewire`
+- `volumeStep` property, `volumeGlyphs` map
+- `sink` / `volume` / `muted` properties + `PwObjectTracker`
+- `volumeGlyph()` function
+- the whole right-cluster volume `Item` (icon, %, click-to-mute, scroll-to-change)
+
+Verified `grep` for `volume|sink|muted|Pipewire` returns nothing.
+
+**Consequence:** no volume indicator and no scroll-to-adjust on the bar.
+
+---
+
+## 2. Battery rework
+
+- **Percentage moved before the icon** (left-to-right order now `84% ▮`).
+- **Natural width, not fixed.** A fixed `"100%"` box was tried and reverted: it pinned the
+  icon but reserved dead space to the left of shorter values, making the gap before the
+  group 42px instead of `itemGap` (25). Measured: with natural width the icon stays at a
+  constant x for `7%` / `84%` / `100%` because the cluster is right-anchored; the cost is
+  that icons *left* of the group shift 8px on a digit-count rollover (`9→10`, `99→100`).
+- **Size knobs** on `batteryIcon` (user has been iterating on these):
+
+```qml
+readonly property int bodyW: 22   // cell width
+readonly property int bodyH: 12   // cell height
+readonly property int nubW:   3   // terminal nub width
+readonly property int nubH:   7   // terminal nub height
+readonly property int nubGap: -1  // cell -> nub gap
+width: bodyW + nubGap + nubW
+```
+
+- **Offsets are split** — the `Row` itself carries no offset:
+  - percentage `Glyph`: `anchors.verticalCenterOffset: 1`
+  - `batteryIcon` `Item`: `anchors.verticalCenterOffset: 1`
+  - both match the clock's baseline rather than the `-1` icon offset, because the clock
+    Row beside them uses `+2`.
+- `fill.inner` is `parent.width - 4` where `parent` is `batteryBody`, so it scales with
+  `bodyW` automatically.
+- Added: low-battery blink (fill opacity 0.2↔1.0, 450ms) when `<15%` and not charging.
+- Added: a `lowIcon` warning triangle block, **`visible: false`** and left disabled.
+
+### True charge state
+
+- `suspended` = `limitOn && pluggedIn && state !== Charging` — no more guessed 80–85%
+  window (the firmware parks at 79%).
+- `charging` = `state === Charging` **only**. `PendingCharge` is deliberately excluded
+  (UPower reports it when held at a limit, sysfs `Not charging`).
+- `limitOn` re-read via `onFocusedIdChanged` because sysfs has no change notification.
+- Removed the `limitMin` / `limitMax` properties.
+
+---
+
+## 3. Workspaces tree
+
+The numerals are **no longer part of the left cluster**. They live in a sibling `Item`
+anchored `centerIn: parent`, laid over the bar's centre, so their width can never affect
+the left or right clusters.
+
+- **Shown only briefly.** `opacity: root.wsVisible ? 1 : 0`, `visible: opacity > 0`, so
+  the row is absent at rest. A `Behavior on opacity` fades in over `wsRevealMs` (150) and
+  out over `wsFadeMs` (150).
+- **One restartable timer.** `wsHideTimer` (`wsHoldMs: 1500`, `repeat: false`) is the only
+  timer in the bar; `pokeWorkspaces()` shows the row and restarts it. Every reveal goes
+  through that one function.
+- **What triggers it:** raw `workspace` / `workspacev2` events and raw `activespecial`.
+  Deliberately *not* `onFocusedIdChanged`, because that also fires once during startup and
+  would flash the numerals in on login.
+- **Sliding window unchanged:** `startId` clamps `focusedId` to 1..`maxWorkspaces`, slots
+  are placed at `pos * wsSlotW` with `Behavior on x` (240ms OutCubic), off-window slots
+  fade out with `Behavior on opacity` (180ms).
+- Numerals still use `font.family: "Noto Sans"`, weight `Math.min(900, fontWeight + 100)`
+  when active, and `Translate { y: -1 }`.
+
+**Removed:** all the left-side compensation from the previous layout — `leadSlotPad`,
+`firstNumeralMetrics`, `firstWsId`, `firstNumeralActive`, `trailPadNominal`, and the
+`Translate` that used them. The special labels now follow the logo directly at the normal
+`itemGap`, and there is no `specialGap - trailPadNominal` correction left.
+
+## 4. Special-workspace labels (`Music` / `System` / `Communication`)
+
+- `font.pixelSize: 17` (was 16), `Transform y` removed.
+- **Added `height: root.wsSlotH` + `verticalAlignment: Text.AlignVCenter`.** This is a
+  font-independence fix: as plain top-aligned `Text`, their vertical position depended on
+  the font's line height, so switching font family moved them ~4px off the numerals.
+  Measured cap-centre 17.0 → 19.0, now matching the numerals at 18.5.
+- Labels now sit immediately after the logo at `itemGap`, because the numerals moved to the
+  bar centre. Their x is therefore determined by the logo only, not by the workspace window.
+
+---
+
+## 5. Right cluster order
+
+Current order: `shield → cup → bluetooth → wifi → battery → clock`.
+
+Reordered on request (was `shield → wifi → bluetooth → cup`). Blocks were moved verbatim —
+widths, colours, hover, and click handlers unchanged.
+
+Separators measured 26–28px, i.e. effectively `itemGap` (25) + side bearing.
+
+---
+
+## 6. Removed from the right side (not requested, part of the optimization pass)
+
+- Power-profile glyph + `profileGlyphs` + `profile` + `profileGlyph()`
+- `color` `Behavior` (`StateGlyph` component) — `fadeMs` is now defined but unused.
+
+---
+
+## 7. Clock
+
+- `spacing: 22` (was 6), `anchors.verticalCenterOffset: 2` (was `yDefault`).
+- Split into three `Glyph`s: `"MMMM"` (wordSpacing -3), `"dd"` (wordSpacing -3), `"HH:mm"`.
+- **`ShellSettings.barDateFormat` is no longer used** — the format is hardcoded in those
+  three items. Worth flagging if that setting should still do something.
+
+---
+
+## 8. Glyphs
+
+- Logo `\uf303` → `\uf385`.
+- Charging bolt `\uf0e7`, shield `\uf132` unchanged.
+- Pause/hold glyph in the battery is currently **`\uF06C`, which renders as a leaf**
+  (Nerd Font `fa-leaf`), not a pause. The intended pause was `\uF04C` (`fa-pause`).
+  **Still unfixed.**
+
+---
+
+## 9. Active-window tile (left)
+
+A `WsLabel` after the special labels, `width: root.winTileW` (260) and
+`elide: Text.ElideRight`, so a long title can never move anything. Verified: the text's
+left edge stays at x = 375 for every class/title seen.
+
+`WsLabel` is one shared component (`Glyph` + `wsLabelSize` + slot height + vertical
+centring) used by **both** the special labels and the tile, so family, weight and size
+cannot drift apart. This includes `Desktop`. Measured on the bar: label and tile cap
+heights and baselines are identical (both `top 14, bottom 25`).
+
+| State | Shows | Colour |
+|---|---|---|
+| Workspace has windows | focused window's class (or `class — title` if `winTileShowTitle`) | `fgMid` |
+| Workspace has no windows | `Desktop` | `fgDim` |
+| Has windows, focus unresolved | empty string, slot still reserved | `fgDim` |
+
+- **Empty check** is `tileWindowCount === 0`, never `activeToplevel === null` (that
+  property is always null on this build).
+- **Special workspaces:** when one is open, the tile describes `special:<name>` instead of
+  the normal workspace behind it.
+- **The tile is driven by raw events, not by the object graph.** This is the fix for
+  "newly opened apps are not detected". Measured on this build:
+  - A window opened while the bar is running frequently **never** gets a populated
+    `lastIpcObject` — it stays at zero keys indefinitely while the window is plainly on
+    screen. Reading `lastIpcObject.class` therefore yields nothing for exactly the windows
+    that matter.
+  - A closed window can leave a **ghost toplevel** in the workspace list with that same
+    empty payload, so `Object.keys(lastIpcObject).length` cannot distinguish live from
+    dead either. Filtering on it hid real, newly opened windows.
+  - `openwindow` carries `<address>,<workspace>,<class>,<title>` and is the only reliable
+    source for the class. `closewindow` and `movewindow`/`movewindowv2` keep the record
+    set honest, `windowtitlev2` updates titles, and `workspacev2` / `activespecial` say
+    which workspace is being described.
+  - Records live in `winRecords` (`address -> {cls, title, ws}`). `activewindowv2` supplies
+    the focused address, with a single-window fallback before the first event.
+- **Startup seed:** windows open before the bar starts never emit `openwindow` and may also
+  have an empty `lastIpcObject`, so one `hyprctl clients -j` runs at startup and merges
+  into `winRecords`. It is a single shot, not a poll; the only timer in the bar remains
+  `wsHideTimer`.
+- `Hyprland.activeToplevel` measured **null even with an obvious focus** on this build, and
+  `activated` / `focusHistoryID` are stale, so neither is used at all now.
+
+---
+
+## Traps / environment notes
+
+- **`XDG_DATA_HOME` is overridden** in the agent shell
+  (`/home/zenlytic/.freecode/native/data`), which hides `~/.local/share/fonts`. Always run
+  font checks as `env -u XDG_DATA_HOME fc-match ...` or results lie.
+- Font gotchas found: `"Geist"` not installed (silently → Noto Sans);
+  `"Jetbrains Mono"` does not exist (→ Noto Sans Mono); Jost's family is literally
+  `"Jost*"`. Installed and usable: Lato, Montserrat, Cormorant Garamond, Public Sans,
+  Inter, Archivo, JetBrainsMono Nerd Font.
+- The bar hot-reloads on file save — no restart needed. Find the live instance with
+  `hyprctl layers | grep quickshell`.
+- Test copies stack at y=42, 84, … and **`grim -g` region captures are unreliable here** —
+  capture full-screen with `grim` and crop with PIL instead. A notification or window can
+  bleed into the band; confirm the band is clean before measuring.
+- **`qmllint` is NOT a clean signal in this environment.** Standalone it cannot resolve the
+  singletons/imports, so it reports ~37 warnings, ~25 of which are `[unqualified]` and
+  several `[missing-property]` for properties that definitely exist (`ShellSettings.barItemGap`,
+  `AppState.caffeine`, …). HEAD already had 35 of these. Treat only *new* categories as real.
+  Do not read "0 warnings" as a pass.
+- Braces balance 79/79.
+
+## Open / unverified
+
+1. Hold glyph is a leaf (`\uF06C`) — should be `\uF04C`.
+2. Percentage `font.pixelSize: 14` while surrounding text is 16 — user's choice, not ours.
+3. `lowIcon` block is disabled dead code; its blink `SequentialAnimation` and `Scale`
+   transform never run.
+4. Charging bolt is 14px inside a 12px cell, so it overflows the cell border by design.
+5. `barDateFormat` setting no longer wired.
+6. `fadeMs` is defined but has no consumer (the `color` `Behavior` was removed with
+   `StateGlyph`).
+7. Special-workspace state is driven by the `activespecial` raw event only. The monitor's
+   `lastIpcObject.specialWorkspace` carries the name but does **not** re-notify on a
+   toggle (measured), so it is used only to seed the initial value. A missed
+   `activespecial` event would leave the tile describing the wrong workspace.
+8. The window tile shows the class only (`winTileShowTitle: false`). Class names are
+   lowercase (`brave-browser`, `code-oss`), which is what Hyprland reports; prettifying
+   them was not requested.
+9. `winRecords` is rebuilt from events, so a window that opens while the bar is *not*
+   running is only known if the startup `hyprctl clients -j` still lists it. Fullscreen
+   or layer-shell games that never appear in `clients` would be invisible to the tile.
+10. Closing the focused window of several can blank the tile for one event until
+    `activewindowv2` names the window that inherits focus. Not observed as a visible
+    flash on this machine.

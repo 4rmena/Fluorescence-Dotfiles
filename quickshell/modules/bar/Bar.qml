@@ -99,15 +99,6 @@ PanelWindow {
         font.weight: root.fontWeight
     }
 
-    // The special-workspace labels and the window tile share this, so the two
-    // are always set in exactly the same face. Family and weight come from
-    // `Glyph`; only the size is overridden.
-    component WsLabel: Glyph {
-        font.pixelSize: root.wsLabelSize
-        height: root.wsSlotH
-        verticalAlignment: Text.AlignVCenter
-    }
-
     component Hit: MouseArea {
         anchors.fill: parent
         cursorShape: Qt.PointingHandCursor
@@ -195,75 +186,27 @@ PanelWindow {
         spacing: 0
 
         // ---- left cluster ----
-        // One Row: logo, then the workspaces block. Margins live on the Row
-        // (MyBar's shape) instead of on each child, so RowLayout only has to
-        // place two things and cannot round the inner items independently.
-        Row {
-            id: leftCluster
-            // Fill the bar's height so "centre" means the bar's centre. A Row
-            // only sizes to its tallest child (27px here), and centring that
-            // lands on a half pixel and rounds the whole cluster 1px low.
-            Layout.fillHeight: true
-            Layout.alignment: Qt.AlignVCenter
-            spacing: root.itemGap
+        LeftCluster {
+            fg:            root.fg
+            fgDim:         root.fgDim
+            fontFamily:    root.fontFamily
+            fontSize:      root.fontSize
+            fontWeight:    root.fontWeight
 
-            // logo
-            Glyph {
-                id: cachyLogo
-                anchors.verticalCenter: parent.verticalCenter
-                anchors.verticalCenterOffset: root.yLogo
-                text: root.logoGlyph
-                font.pixelSize: 24
-                font.family: "Noto Sans Mono"
-            }
+            itemGap:       root.itemGap
+            yLogo:         root.yLogo
+            yWorkspaces:   root.yWorkspaces
+            wsLabelSize:   root.wsLabelSize
+            wsSlotH:       root.wsSlotH
+            specialGap:    root.specialGap
 
-            // special workspaces (only the ones enabled in settings)
-            Row {
-                id: specialRow
-                anchors.verticalCenter: parent.verticalCenter
-                anchors.verticalCenterOffset: root.yWorkspaces
-                spacing: root.specialGap
+            logoGlyph:     root.logoGlyph
+            specialToggleModule: root.specialToggleModule
+            specials:      root.specials
 
-                Repeater {
-                    model: root.specials.filter(s => ShellSettings.isSpecialOn(s.name))
-
-                    delegate: WsLabel {
-                        required property var modelData
-                        readonly property string full: "special:" + modelData.name
-                        readonly property bool running:
-                            Hyprland.workspaces.values.some(w => w.name === full)
-
-                        text: modelData.label
-                        // Height + vertical centring keep the ink position tied
-                        // to the slot rather than to the font's line spacing,
-                        // which is what made the labels move when the family
-                        // changed.
-                        color: running ? root.fg : root.fgDim
-
-                        Hit {
-                            onClicked: Quickshell.execDetached([
-                                "hyprctl", "dispatch",
-                                'require("' + root.specialToggleModule + '").toggle("' + modelData.name + '")'
-                            ])
-                        }
-                    }
-                }
-            }
-
-            // focused window, as a fixed-width elided tile so a long name can
-            // never move the special labels or the gap to them.
-            WsLabel {
-                id: winTile
-                anchors.verticalCenter: parent.verticalCenter
-                anchors.verticalCenterOffset: root.yWorkspaces
-                width: root.winTileW
-                elide: Text.ElideRight
-                text: tile.tileText
-                // Dimmer than the labels; the placeholder reads dimmer still.
-                color: tile.tileIsDesktop ? root.fg
-                     : tile.tileText === "" ? root.fgDim
-                     :                            root.fg
-            }
+            winTileW:      root.winTileW
+            winTileText:   tile.tileText
+            winTileIsDesktop: tile.tileIsDesktop
         }
 
         // ---- spacer: pushes the right cluster to the far edge ----

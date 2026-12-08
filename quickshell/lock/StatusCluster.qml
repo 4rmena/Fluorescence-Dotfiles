@@ -1,1 +1,1 @@
-../StatusCluster.qml
+../components/StatusCluster.qml

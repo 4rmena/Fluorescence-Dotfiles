@@ -7,6 +7,8 @@ import Quickshell.Networking
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Shapes
+import "../../services"
+import "../../components"
 
 // OpBar — optimised replacement for Bar.qml.
 //

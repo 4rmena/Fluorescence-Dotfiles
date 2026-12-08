@@ -84,7 +84,7 @@ fi
 # check.
 #
 # NOTE: this check must be updated if StatusCluster stops being a symlink.
-for f in "$HOME/.config/quickshell/StatusCluster.qml" \
+for f in "$HOME/.config/quickshell/components/StatusCluster.qml" \
          "$HOME/.config/quickshell/lock/StatusCluster.qml" \
          "$NEW_LOCK"; do
     if [ ! -r "$f" ] || [ ! -f "$f" ]; then

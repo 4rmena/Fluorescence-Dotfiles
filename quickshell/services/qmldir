@@ -1,0 +1,2 @@
+singleton ShellSettings 1.0 ShellSettings.qml
+singleton AppState 1.0 AppState.qml

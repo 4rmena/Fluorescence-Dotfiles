@@ -1,6 +1,5 @@
 {
   "barItemGap": 25,
-  "barDateFormat": "d MMM",
   "barWorkspaceCount": 3,
   "barSpecials": [
     "music",

@@ -2,7 +2,6 @@ import Quickshell
 import Quickshell.Wayland
 import Quickshell.Io
 import Quickshell.Hyprland
-import Quickshell.Services.UPower
 import Quickshell.Bluetooth
 import Quickshell.Networking
 import QtQuick
@@ -41,7 +40,6 @@ PanelWindow {
     readonly property color  fg:    "#ffffff"   // active / on
     readonly property color  fgMid: '#b5b5b5'   // occupied / idle
     readonly property color  fgDim: '#707070'   // off / empty
-    readonly property int    fadeMs: 150        // colour fade duration
 
     // ---- layout ----
     readonly property int barHeight:  42
@@ -94,9 +92,7 @@ PanelWindow {
 
     // ---- glyphs (Nerd Font) ----
     readonly property string logoGlyph:   "\uf385"   // cachyOS
-    readonly property string boltGlyph:   "\uf0e7"   // fa-flash
     readonly property string shieldGlyph: "\uf132"   // fa-shield
-    readonly property var wifiGlyphs: ["\udb82\udd1f", "\udb82\udd22", "\udb82\udd25", "\udb82\udd28"]
 
     // =====================================================================
     //  WINDOW
@@ -133,58 +129,14 @@ PanelWindow {
     //  STATE
     // =====================================================================
 
-    // ---- battery ----
-    readonly property var battery:
-        UPower.devices.values.find(d => d.isLaptopBattery)
-        ?? (UPower.displayDevice && UPower.displayDevice.isPresent
-            && UPower.displayDevice.type === UPowerDeviceType.Battery
-            ? UPower.displayDevice : null)
-
-    readonly property int  batteryPercentage: battery ? Math.round(battery.percentage * 100) : 0
-    readonly property bool pluggedIn: battery !== null && !UPower.onBattery
-
-    // Plugged in, conservation mode is on, and it has stopped charging: the
-    // firmware holds the charge here. This used to test a guessed 80..85%
-    // window, which missed the real hold point (it parks on 79%).
-    readonly property bool suspended:
-        limitOn
-        && pluggedIn
-        && battery.state !== UPowerDeviceState.Charging
-
-    // Only true while current is actually flowing in. It used to include
-    // `suspended`, which is why the bolt was drawn while the battery was
-    // explicitly not charging.
-    // PendingCharge is deliberately NOT charging: UPower reports it when the
-    // charger is attached but the battery is being held at its limit
-    // (sysfs status "Not charging"). Counting it as charging is what hid the
-    // hold glyph on a held battery.
-    readonly property bool charging:
-        battery !== null
-        && battery.state === UPowerDeviceState.Charging
+    // Battery, wifi and bluetooth state moved to StatusCluster so the lock can
+    // read the same values. The bar keeps only what is bar-specific: the
+    // charge-limit flag (the lock must never run sudo) and the sysfs reload it
+    // triggers. `pluggedIn` is forwarded purely to keep that reload working.
+    readonly property bool pluggedIn: statusCluster.pluggedIn
 
     property bool limitOn: false            // conservation mode
     onPluggedInChanged: limitFile.reload()
-
-    // ---- network (reactive; replaces the nmcli polling) ----
-    // Networking starts empty and fills in on the next event loop turn, so
-    // "no devices yet" must not be mistaken for "wifi is off": that would
-    // flash the icon dim on every start. `wifiKnown` separates the two.
-    readonly property var wifiDevice:
-        Networking.devices.values.find(d => d.type === DeviceType.Wifi) ?? null
-    readonly property bool wifiKnown: wifiDevice !== null
-    readonly property bool wifiEnabled: Networking.wifiEnabled
-    readonly property bool wifiConnected: wifiDevice ? wifiDevice.connected : false
-    readonly property real wifiSignal: {
-        const d = root.wifiDevice
-        if (!d) return 0
-        const n = d.networks.values.find(n => n.connected)
-        return n ? n.signalStrength : 0          // 0.0 .. 1.0
-    }
-
-    // ---- bluetooth ----
-    readonly property var  btAdapter: Bluetooth.defaultAdapter
-    readonly property bool btOn: btAdapter ? btAdapter.enabled : false
-    readonly property bool btConnected: btOn && Bluetooth.devices.values.some(d => d.connected)
 
     // ---- caffeine (owned by AppState so the System page stays in sync) ----
     readonly property bool caffeine: AppState.caffeine
@@ -442,18 +394,6 @@ PanelWindow {
     // =====================================================================
     //  HELPERS
     // =====================================================================
-    function wifiGlyph() {
-        if (!wifiConnected) return wifiGlyphs[3]     // full icon, shown dim
-        return wifiGlyphs[Math.min(3, Math.floor(wifiSignal * 4))]
-    }
-
-    // Dim only once we know wifi really is down; before that, show it at full
-    // strength in the idle colour so the bar does not flicker on startup.
-    readonly property color wifiColor:
-        !wifiKnown      ? fgMid
-        : wifiConnected ? fg
-        :                 fgDim
-
     function roman(n) {
         const map = [[10, "X"], [9, "IX"], [5, "V"], [4, "IV"], [1, "I"]]
         let s = ""
@@ -651,183 +591,28 @@ PanelWindow {
                 Hit { onClicked: AppState.toggleCaffeine() }
             }
 
-            // bluetooth rune
-            Shape {
-                id: btIcon
-                width: 10
-                height: 16
+            // bluetooth, wifi and battery: shared with the lock, so the two can
+            // never disagree about charge state. The shield and the clock stay
+            // here because they are bar-only.
+            StatusCluster {
+                id: statusCluster
                 anchors.verticalCenter: parent.verticalCenter
-                anchors.verticalCenterOffset: root.yDefault
-                preferredRendererType: Shape.CurveRenderer   // anti-aliased, no multisampling needed
 
-                readonly property color col: root.btConnected ? root.fg
-                                        : root.btOn        ? root.fgMid
-                                        :                    root.fgDim
+                fg:         root.fg
+                fgMid:      root.fgMid
+                fgDim:      root.fgDim
+                gap:        root.itemGap
+                yDefault:   root.yDefault
+                fontFamily: root.fontFamily
+                fontWeight: root.fontWeight
+                limitOn:    root.limitOn
 
-                ShapePath {
-                    strokeColor: btIcon.col
-                    strokeWidth: 1.7
-                    fillColor: "transparent"
-                    capStyle: ShapePath.RoundCap
-                    joinStyle: ShapePath.RoundJoin
-                    PathSvg { path: "M 1.5 4.5 L 8.5 11.5 L 5 15 L 5 1 L 8.5 4.5 L 1.5 11.5" }
-                }
-
-                Hit { onClicked: if (root.btAdapter) root.btAdapter.enabled = !root.btAdapter.enabled }
-            }
-
-            // wifi
-            Glyph {
-                anchors.verticalCenter: parent.verticalCenter
-                anchors.verticalCenterOffset: root.yDefault
-                text: root.wifiGlyph()
-                font.pixelSize: 18
-                color: root.wifiColor
-
-                Hit { onClicked: Networking.wifiEnabled = !Networking.wifiEnabled }
-            }
-
-            // battery: percentage first, then the icon
-            Row {
-                anchors.verticalCenter: parent.verticalCenter
-                // No offset on the Row: the text and the cell want different
-                // ones. The percentage follows the clock's baseline (+2); the
-                // cell follows the other icons (yDefault = -1) so it optically
-                // centres with wifi/bluetooth instead of sitting 3px low.
-                spacing: 8
-
-                // Natural width on purpose. The cluster is right-anchored, so
-                // the percentage grows leftward and the icon keeps its x for
-                // 7% / 84% / 100% (measured). An earlier fixed-width "100%"
-                // box pinned the icon too, but reserved dead space to the
-                // left of every shorter value: the gap before this group was
-                // 42px instead of itemGap (25). The digit-count rollover
-                // (9->10, 99->100) shifts the icons to the left of the group
-                // by 8px instead, which is rare and far less noticeable.
-                Glyph {
-                    anchors.verticalCenter: parent.verticalCenter
-                    // Text baseline matches the clock Row beside it (+2).
-                    anchors.verticalCenterOffset: 2
-                    text: root.battery === null ? "--%" : root.batteryPercentage + "%"
-                    font.pixelSize: 14
-                }
-
-                Item {
-                    id: batteryIcon
-                    // ---- size knobs ----
-                    // bodyW / bodyH are the cell itself. The cell + nub is
-                    // intentionally a little wider than it is tall (like a
-                    // real battery); keep bodyH in step with the other icons
-                    // (wifi 14, bluetooth 16, shield 15).
-                    readonly property int bodyW: 22   // cell width
-                    readonly property int bodyH: 12   // cell height
-                    readonly property int nubW:   3   // terminal nub width
-                    readonly property int nubH:   7   // terminal nub height
-                    readonly property int nubGap: -1   // cell -> nub gap
-
-                    width: bodyW + nubGap + nubW
-                    height: bodyH
-                    anchors.verticalCenter: parent.verticalCenter
-                    // Centres the cell on the same line as the percentage text
-                    // beside it (also +2), rather than on the icons to the
-                    // left, which sit slightly higher.
-                    anchors.verticalCenterOffset: 2
-
-                    Rectangle {   // body outline
-                        id: batteryBody
-                        anchors { left: parent.left; top: parent.top; bottom: parent.bottom }
-                        width: batteryIcon.bodyW
-                        color: "transparent"
-                        border.color: root.fg
-                        border.width: 1
-                        radius: 2
-
-                        Rectangle {   // fill (whole pixels keep the edge sharp)
-                            id: fill
-                            readonly property real inner: parent.width - 4
-                            readonly property bool low: root.batteryPercentage > 0
-                                                       && root.batteryPercentage < 15
-                                                        && !root.charging
-                            anchors { left: parent.left; top: parent.top; bottom: parent.bottom; margins: 2 }
-                            width: root.batteryPercentage <= 0 ? 0
-                                : Math.max(1, Math.round(inner * Math.min(100, root.batteryPercentage) / 100))
-                            color: low ? "#ff3b3b" : root.fg
-
-                            SequentialAnimation on opacity {
-                                running: fill.low
-                                loops: Animation.Infinite
-                                NumberAnimation { to: 0.2; duration: 450; easing.type: Easing.InOutSine }
-                                NumberAnimation { to: 1.0; duration: 450; easing.type: Easing.InOutSine }
-                                onRunningChanged: if (!running) fill.opacity = 1.0
-                            }
-                        }
-
-                        Glyph {   // charging bolt
-                            visible: root.charging
-                            anchors.centerIn: parent
-                            anchors.verticalCenterOffset: 0
-                            text: root.boltGlyph
-                            font.pixelSize: 14
-                            renderType: Text.NativeRendering
-                            style: Text.Outline
-                            styleColor: "#000000"
-                        }
-
-                        Glyph {
-                            visible: root.suspended && !root.charging
-                            anchors.centerIn: parent
-                            anchors.verticalCenterOffset: 0
-                            anchors.horizontalCenterOffset: -1
-                            text: "\uF06C"
-                            font.pixelSize: 15
-                            renderType: Text.NativeRendering
-                            style: Text.Outline
-                            styleColor: "#000000"
-
-                            transform: Scale {
-                                xScale: 1.0
-                                yScale: 1.0
-                            }
-                        }
-
-                        Glyph {
-                            id: lowIcon
-                            visible: false//root.batteryPercentage < 15 && !root.charging
-                            anchors.centerIn: parent
-                            anchors.verticalCenterOffset: 0
-                            text: "\uF12A"                  // warning triangle
-                            font.pixelSize: 16
-                            renderType: Text.QtRendering
-                            style: Text.Outline
-                            styleColor: "#000000"
-                            color: "#ff3b3b"
-
-                            transform: Scale {
-                                xScale: 1.8
-                                yScale: 1.0
-                                origin.x: lowIcon.width / 2
-                                origin.y: lowIcon.height / 2
-                            }
-
-                            SequentialAnimation on opacity {
-                                running: lowIcon.visible
-                                loops: Animation.Infinite
-                                NumberAnimation { to: 0.25; duration: 600; easing.type: Easing.InOutSine }
-                                NumberAnimation { to: 1.0;  duration: 600; easing.type: Easing.InOutSine }
-                            }
-                        }
-
-                    }
-
-                    Rectangle {   // terminal nub
-                        anchors.left: batteryBody.right
-                        anchors.leftMargin: batteryIcon.nubGap
-                        anchors.verticalCenter: batteryBody.verticalCenter
-                        width: batteryIcon.nubW
-                        height: batteryIcon.nubH
-                        color: root.fg
-                    }
-                }
+                // Clicks belong to the bar. The lock leaves this false, so a
+                // stray tap there cannot toggle wifi or bluetooth.
+                interactive: true
+                onWifiClicked:      Networking.wifiEnabled = !Networking.wifiEnabled
+                onBluetoothClicked: if (statusCluster.btAdapter)
+                                        statusCluster.btAdapter.enabled = !statusCluster.btAdapter.enabled
             }
 
             // clock & date

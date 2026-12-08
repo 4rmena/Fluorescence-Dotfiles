@@ -17,13 +17,11 @@ QtObject {
 
     // ---- defaults (the single source of truth for a fresh install) ----
     readonly property int defaultBarItemGap: 25
-    readonly property string defaultBarDateFormat: "ddd d MMM"
     readonly property int defaultBarWorkspaceCount: 3
     readonly property int defaultDashboardKeepAliveMs: 20000
 
     // ---- values ----
     property int barItemGap: defaultBarItemGap
-    property string barDateFormat: defaultBarDateFormat
     property int barWorkspaceCount: defaultBarWorkspaceCount
 
     // Which special-workspace labels the bar renders. The four names here must
@@ -43,12 +41,6 @@ QtObject {
     function clampWsCount(v)  { return v >= 5 ? 5 : 3 }
     function clampAlive(v)    { return Math.round(Math.max(5000, Math.min(120000, v))) }
 
-    // `ddd d MMM` / `d MMM` / `dd/MM`; anything else falls back to the default
-    readonly property var dateFormats: ["ddd d MMM", "d MMM", "dd/MM"]
-    function clampFormat(s) {
-        return root.dateFormats.indexOf(s) >= 0 ? s : root.defaultBarDateFormat
-    }
-
     function setSpecial(name, on) {
         if (root.specialNames.indexOf(name) < 0) return
         const next = root.barSpecials.filter(n => n !== name)
@@ -64,7 +56,6 @@ QtObject {
 
     function resetAll() {
         root.barItemGap = root.defaultBarItemGap
-        root.barDateFormat = root.defaultBarDateFormat
         root.barWorkspaceCount = root.defaultBarWorkspaceCount
         root.barSpecials = root.specialNames.slice()
         root.dashboardKeepAliveMs = root.defaultDashboardKeepAliveMs
@@ -81,7 +72,6 @@ QtObject {
         if (!root.dirsReady) return
         settingsFile.setText(JSON.stringify({
             barItemGap: root.barItemGap,
-            barDateFormat: root.barDateFormat,
             barWorkspaceCount: root.barWorkspaceCount,
             barSpecials: root.barSpecials,
             dashboardKeepAliveMs: root.dashboardKeepAliveMs
@@ -124,7 +114,6 @@ QtObject {
         try {
             const s = JSON.parse(txt)
             if (typeof s.barItemGap === "number") root.barItemGap = root.clampGap(s.barItemGap)
-            if (typeof s.barDateFormat === "string") root.barDateFormat = root.clampFormat(s.barDateFormat)
             if (typeof s.barWorkspaceCount === "number") root.barWorkspaceCount = root.clampWsCount(s.barWorkspaceCount)
             if (Array.isArray(s.barSpecials))
                 root.barSpecials = root.specialNames.filter(n => s.barSpecials.indexOf(n) >= 0)

@@ -205,6 +205,22 @@ heights and baselines are identical (both `top 14, bottom 25`).
 - `Hyprland.activeToplevel` measured **null even with an obvious focus** on this build, and
   `activated` / `focusHistoryID` are stale, so neither is used at all now.
 
+## 10. Dead code removed
+
+- `lowIcon` — a disabled `Glyph` inside the battery cell (`visible: false` with the real
+  condition commented out). Its blink `SequentialAnimation` and `Scale` transform could
+  never run, so the whole block went. The low-battery indication that *does* work is the
+  fill colour + blink on the `fill` rectangle, which is untouched.
+- `fadeMs` — defined on the root but never read; its consumer went with `StateGlyph`.
+- `barDateFormat` — the setting, `defaultBarDateFormat`, the `dateFormats` allow-list and
+  `clampFormat()`. The clock binds its format directly, so nothing read the property. The
+  now-orphaned `"barDateFormat"` key was also deleted from `state/shell-settings.json`, and
+  the save/load/reset paths no longer mention it.
+
+Removal was verified with a full restart (`Configuration Loaded`, no scene warnings), a
+full-screen capture of the bar, and the open/close cycle of the window tile. The settings
+file is byte-identical after a load, so nothing rewrites it spuriously.
+
 ---
 
 ## Traps / environment notes
@@ -226,28 +242,24 @@ heights and baselines are identical (both `top 14, bottom 25`).
   several `[missing-property]` for properties that definitely exist (`ShellSettings.barItemGap`,
   `AppState.caffeine`, …). HEAD already had 35 of these. Treat only *new* categories as real.
   Do not read "0 warnings" as a pass.
-- Braces balance 79/79.
+- Braces balance matches after every edit; check with a quick
+  `{`/`}` count on comment- and string-stripped source.
 
 ## Open / unverified
 
 1. Hold glyph is a leaf (`\uF06C`) — should be `\uF04C`.
 2. Percentage `font.pixelSize: 14` while surrounding text is 16 — user's choice, not ours.
-3. `lowIcon` block is disabled dead code; its blink `SequentialAnimation` and `Scale`
-   transform never run.
-4. Charging bolt is 14px inside a 12px cell, so it overflows the cell border by design.
-5. `barDateFormat` setting no longer wired.
-6. `fadeMs` is defined but has no consumer (the `color` `Behavior` was removed with
-   `StateGlyph`).
-7. Special-workspace state is driven by the `activespecial` raw event only. The monitor's
+3. Charging bolt is 14px inside a 12px cell, so it overflows the cell border by design.
+4. Special-workspace state is driven by the `activespecial` raw event only. The monitor's
    `lastIpcObject.specialWorkspace` carries the name but does **not** re-notify on a
    toggle (measured), so it is used only to seed the initial value. A missed
    `activespecial` event would leave the tile describing the wrong workspace.
-8. The window tile shows the class only (`winTileShowTitle: false`). Class names are
+5. The window tile shows the class only (`winTileShowTitle: false`). Class names are
    lowercase (`brave-browser`, `code-oss`), which is what Hyprland reports; prettifying
    them was not requested.
-9. `winRecords` is rebuilt from events, so a window that opens while the bar is *not*
+6. `winRecords` is rebuilt from events, so a window that opens while the bar is *not*
    running is only known if the startup `hyprctl clients -j` still lists it. Fullscreen
    or layer-shell games that never appear in `clients` would be invisible to the tile.
-10. Closing the focused window of several can blank the tile for one event until
+7. Closing the focused window of several can blank the tile for one event until
     `activewindowv2` names the window that inherits focus. Not observed as a visible
     flash on this machine.

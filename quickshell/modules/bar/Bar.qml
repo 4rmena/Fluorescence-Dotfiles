@@ -10,23 +10,9 @@ import QtQuick.Shapes
 import "../../services"
 import "../../components"
 
-// OpBar — optimised replacement for Bar.qml.
-//
-// Layout follows MyBar.qml: one RowLayout fills the bar, margins live on the
-// layout, and a fillWidth spacer pushes the two groups apart. Nothing is
-// positioned by chaining off a neighbour's left/right edge, so a group can be
-// reordered by moving one block.
-//
-// Behavioural changes vs Bar.qml:
-//   * network state comes from Quickshell.Networking instead of forking
-//     `nmcli` every 5 s (2 Process objects + a timer, gone).
-//   * workspace occupancy computed once per change, not once per slot.
-//   * the `rawEvent -> refreshMonitors()` hack is gone.
-//   * special labels dispatch `modules.specialworkspaces`, not the phantom
-//     `utils.functions`.
-//   * `perfCap` (written, never read) removed.
-//
-// Dropping in: change shell.qml to `OpBar {}`.
+// The bar: one RowLayout fills it, margins on the layout, and a fillWidth spacer
+// between the clusters, so a group moves by moving one block. The workspace
+// numerals are a sibling anchored to the centre. History: docs/BAR-CHANGES.md.
 
 PanelWindow {
     id: root

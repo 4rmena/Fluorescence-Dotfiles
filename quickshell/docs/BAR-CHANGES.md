@@ -30,6 +30,34 @@ numerals are no longer on the left at all, they are centred on the bar.
 
 ---
 
+## Abandoned OpBar plan
+
+`Bar.qml` was going to be replaced by a separate `OpBar.qml`, an "optimised
+replacement" built alongside it. That file was never created: the optimisation was
+folded into `Bar.qml` directly, so `OpBar.qml` does not exist and no import or
+`shell.qml` change should look for it.
+
+The optimisation pass is what produced these behaviours, and the reasons still hold:
+
+- Network state comes from `Quickshell.Networking` instead of forking `nmcli` every
+  5 s — two `Process` objects and a timer, gone.
+- Workspace occupancy is computed once per change, not once per slot.
+- The `rawEvent -> refreshMonitors()` hack is gone.
+- Special labels dispatch `modules.specialworkspaces`, not the phantom
+  `utils.functions`.
+- `perfCap` (written, never read) removed.
+
+The layout came from the same pass (it follows `MyBar.qml`'s shape): one `RowLayout`
+fills the bar, margins live on the layout, and a `Layout.fillWidth` spacer pushes the
+two clusters apart, so a group can be reordered by moving one block rather than by
+chaining off a neighbour's edge.
+
+The old file header described all of this, and ended with
+`Dropping in: change shell.qml to \`OpBar {}\`` — an instruction that could never
+work. It was replaced with a three-line header pointing here.
+
+---
+
 ## 1. Volume removed
 
 Deleted, not hidden:

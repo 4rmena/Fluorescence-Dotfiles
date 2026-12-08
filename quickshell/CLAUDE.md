@@ -19,7 +19,7 @@ import "modules/bar"
 ShellRoot { Bar {} }
 ```
 
-`modules/bar/Bar.qml` is the whole bar (710 lines). There is **no** `OpBar.qml` — the earlier
+`modules/bar/Bar.qml` is the whole bar (696 lines). There is **no** `OpBar.qml` — the earlier
 "optimised replacement" plan was never created; the optimisation was folded into
 `modules/bar/Bar.qml` directly.
 
@@ -27,7 +27,7 @@ Adjacent files:
 
 | File | Role |
 |---|---|
-| `modules/bar/` | holds `Bar.qml`, the whole bar (710 lines). |
+| `modules/bar/` | holds `Bar.qml`, the whole bar (696 lines). |
 | `components/` | holds `StatusCluster.qml`, the battery / wifi / bluetooth cluster, shared with the lock. |
 | `services/` | holds `ShellSettings.qml` and `AppState.qml`, both `pragma Singleton`. |
 | `services/qmldir` | declares those two singletons. Required: a `pragma Singleton` reached by a directory import needs a qmldir, and Quickshell honours a hand-written one and disables its own synthesis for that directory (verified in the log). |

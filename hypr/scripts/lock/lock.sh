@@ -13,7 +13,7 @@
 set -u
 
 NEW_LOCK="$HOME/.config/quickshell/lock/shell.qml"
-OLD_LOCK="$HOME/.config/quickshell/samaritan/shell.qml"
+OLD_LOCK="$HOME/.config/quickshell/legacy/samaritan/shell.qml"
 
 # Warn, never fail: a missing fallback must not stop the new lock from running.
 # stderr is where every other warning in this script goes, though both the

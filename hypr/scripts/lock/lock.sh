@@ -15,6 +15,13 @@ set -u
 NEW_LOCK="$HOME/.config/quickshell/lock/shell.qml"
 OLD_LOCK="$HOME/.config/quickshell/samaritan/shell.qml"
 
+# Warn, never fail: a missing fallback must not stop the new lock from running.
+# stderr is where every other warning in this script goes, though both the
+# keybind and hypridle start it with stderr on /dev/null (measured).
+if [ ! -r "$OLD_LOCK" ]; then
+    echo "lock.sh: WARNING - fallback $OLD_LOCK missing; no safety net" >&2
+fi
+
 # Saved at install time: the pre-switchover lock.sh, byte for byte.
 OLD_LOCK_SH="$HOME/.config/hypr/scripts/lock/lock.sh.old"
 

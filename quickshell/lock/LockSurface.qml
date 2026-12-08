@@ -1,9 +1,10 @@
 import QtQuick
 import Quickshell
 import Quickshell.Services.Pam
+import QtQuick.Effects
 
-// Lock surface: dimmed wallpaper, a status strip that matches the bar, the date
-// over a large clock, and the password field at the bottom.
+// Lock surface: the wallpaper undimmed, a status strip that matches the bar, a
+// glass clock with the date above it, and the password field at the bottom.
 //
 // Everything the strip shows comes from ../StatusCluster.qml — the same file the
 // bar uses — so charge state, the hold glyph and the wifi strength ladder cannot
@@ -39,12 +40,36 @@ Rectangle {
 
     readonly property string logoGlyph: "\uf385"   // cachyOS, same as the bar
 
-    // 0 = untouched, 1 = black. Enough to make white text comfortable over a
-    // bright photo without hiding what the wallpaper is.
-    // Writable so the preview can judge a value and the wrapper can override it
-    // for an unusually bright or dark wallpaper without editing this file.
-    // Only the overlay below reads it.
-    property real dim: 0.55
+    // ---- the clock's glass material ----
+    // Knobs for shaders/glass.frag. `band` is the one that matters: it is the
+    // width of the refracting rim, and it has to stay under roughly a quarter
+    // of the digit stroke (about 45 px at clockSize 400, Bold). Wider than that
+    // and no flat interior is left, so the glyph stops reading as glass and
+    // starts reading as a blurred fill.
+    readonly property bool glassEnabled:    true
+    readonly property int  clockSize:       400
+    readonly property int  glassPad:        12      // room around the glyph to sample
+    readonly property real glassBand:       8
+    readonly property real glassRefract:    12
+    readonly property real glassDispersion: 0.06
+    readonly property real glassRim:        0.85
+    readonly property real glassTint:       0.05
+
+    // Both glass textures are live:false so a lock left on screen for hours is
+    // not re-rendering them every frame. Everything that changes their content
+    // has to ask for a redraw by hand: the wallpaper arriving, and the clock's
+    // text changing once a minute.
+    function refreshGlass() {
+        // The wallpaper's status can arrive while the textures below are still
+        // being built; a throw here would leave the clock blank on a lock
+        // screen, so bail out quietly and let Component.onCompleted catch it.
+        if (!glassBackdropTex || !glassMaskTex || !glassBandTex) return
+        glassBackdropTex.scheduleUpdate()
+        glassMaskTex.scheduleUpdate()
+        glassBandTex.scheduleUpdate()
+    }
+
+    Component.onCompleted: refreshGlass()
 
     color: "black"
 
@@ -68,6 +93,7 @@ Rectangle {
             .replace(/\?/g, "%3F")
 
     Image {
+        id: wallpaperImage
         anchors.fill: parent
         source: root.wallpaperUrl
         fillMode: Image.PreserveAspectCrop
@@ -75,13 +101,26 @@ Rectangle {
         cache: false
         sourceSize: Qt.size(root.width, root.height)
         smooth: true
+        onStatusChanged: root.refreshGlass()
     }
 
-    // ---- dim ----
-    Rectangle {
+    // Blurred copy of the same wallpaper: what the glass refracts. Blurring a
+    // display-sized texture rather than the 5376x3072 source keeps it cheap.
+    MultiEffect {
+        id: wallpaperBlur
         anchors.fill: parent
-        color: "#000000"
-        opacity: root.dim
+        source: wallpaperImage
+        blurEnabled: true
+        blur: 0.75
+        blurMax: 64
+        visible: false
+    }
+
+    ShaderEffectSource {
+        id: glassBackdropTex
+        sourceItem: wallpaperBlur
+        live: false             // captured once, not every frame
+        smooth: true
     }
 
     // ---- top strip: logo left, shared status items right ----
@@ -143,11 +182,102 @@ Rectangle {
             }
         }
 
-        Text {
+        // ---- the clock, as glass ----
+        // Not white paint: shaders/glass.frag refracts the wallpaper through
+        // the glyphs and catches a highlight on the rim, the way the Hyprland
+        // glass plugins treat a panel. The Text below is only a mask — it is
+        // rendered offscreen and never shown. An OpacityMask would instead give
+        // an evenly frosted fill with no edge, which reads as a smudge.
+        Item {
+            id: clockGlass
             anchors.horizontalCenter: parent.horizontalCenter
-            text: Qt.formatDateTime(clock.date, "HH:mm")
-            color: root.fg
-            font { family: root.fontFamily; pixelSize: 180; weight: Font.Light }
+            implicitWidth:  root.glassEnabled ? glassMask.implicitWidth  + 2 * root.glassPad
+                                              : plainClock.implicitWidth
+            implicitHeight: root.glassEnabled ? glassMask.implicitHeight + 2 * root.glassPad
+                                              : plainClock.implicitHeight
+
+            // Fallback. A missing or stale .qsb draws nothing at all, and an
+            // invisible clock is a worse failure than a plain white one.
+            Text {
+                id: plainClock
+                anchors.centerIn: parent
+                visible: !root.glassEnabled
+                text: Qt.formatDateTime(clock.date, "HH:mm")
+                color: root.fg
+                font { family: root.fontFamily; pixelSize: root.clockSize; weight: Font.Bold }
+            }
+
+            // Mask source: the glyphs at full opacity, hidden from the screen by
+            // hideSource below and used only as a texture.
+            Item {
+                id: glassMaskSource
+                anchors.fill: parent
+
+                Text {
+                    id: glassMask
+                    anchors.centerIn: parent
+                    text: Qt.formatDateTime(clock.date, "HH:mm")
+                    color: "#ffffff"
+                    horizontalAlignment: Text.AlignHCenter
+                    font { family: root.fontFamily; pixelSize: root.clockSize; weight: Font.Bold }
+                    onTextChanged: root.refreshGlass()
+                }
+            }
+
+            // A wide blur of the same glyph. Its value is 0.5 exactly on the
+            // contour, which is the smooth field the shader uses as a distance
+            // proxy; sampling the sharp mask instead leaves the rim mottled.
+            MultiEffect {
+                id: glassBandSource
+                anchors.fill: glassMaskSource
+                source: glassMaskSource
+                blurEnabled: true
+                blur: 0.5
+                blurMax: 32
+                visible: false
+            }
+
+            ShaderEffectSource {
+                id: glassMaskTex
+                sourceItem: glassMaskSource
+                hideSource: true
+                live: false
+            }
+            ShaderEffectSource {
+                id: glassBandTex
+                sourceItem: glassBandSource
+                hideSource: true
+                live: false
+            }
+
+            ShaderEffect {
+                anchors.fill: parent
+                visible: root.glassEnabled
+                fragmentShader: "shaders/glass.frag.qsb"
+
+                property var maskSource: glassMaskTex
+                property var bandSource: glassBandTex
+                property var bgSource:   glassBackdropTex
+
+                property vector2d size:       Qt.vector2d(width, height)
+                property vector2d screenSize: Qt.vector2d(root.width, root.height)
+                // Where this item sits in the backdrop, so the shader samples
+                // the wallpaper under the glyph rather than the top-left
+                // corner. Written as arithmetic on x/y on purpose: mapToItem()
+                // is not a reactive dependency, so binding through it left
+                // origin at (0,0) and the glass showed the wrong part of the
+                // wallpaper (measured: offset by exactly the clock's corner).
+                property vector2d origin: Qt.vector2d(clockBlock.x + clockGlass.x,
+                                                     clockBlock.y + clockGlass.y)
+
+                property real band:       root.glassBand
+                property real refract:    root.glassRefract
+                property real dispersion: root.glassDispersion
+                property real rim:        root.glassRim
+                property real tint:       root.glassTint
+                property real damp:       1.0     // no scrim over the wallpaper
+                property vector2d lightDir: Qt.vector2d(-0.55, -0.84)
+            }
         }
     }
 

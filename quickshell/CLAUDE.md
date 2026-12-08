@@ -41,9 +41,6 @@ Adjacent files:
 through `isSpecialOn`, so turning `notion` on has no visible effect. Don't "fix" one without
 the other.
 
-`lock/LockSurface.qml` is a **separate, unrelated work-in-progress**. It shows as modified
-in `git status`. Do not touch it as part of bar work.
-
 ---
 
 ## 2. Bar layout

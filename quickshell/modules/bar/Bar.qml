@@ -108,13 +108,10 @@ PanelWindow {
     //  STATE
     // =====================================================================
 
-    // Battery, wifi and bluetooth state moved to StatusCluster so the lock can
-    // read the same values. The bar keeps only what is bar-specific: the
-    // charge-limit flag (the lock must never run sudo) and the sysfs reload it
-    // triggers. `pluggedIn` is forwarded purely to keep that reload working.
-    readonly property bool pluggedIn: statusCluster.pluggedIn
-
-    onPluggedInChanged: chargeLimit.reload()
+    // Battery, wifi and bluetooth state live in the right cluster's
+    // StatusCluster so the lock can read the same values. The bar keeps only
+    // what is bar-specific: the charge-limit flag (the lock must never run
+    // sudo) and the sysfs reload it triggers.
 
     // ---- caffeine (owned by AppState so the System page stays in sync) ----
     readonly property bool caffeine: AppState.caffeine
@@ -166,11 +163,6 @@ PanelWindow {
     }
 
     // =====================================================================
-    //  CLOCK
-    // =====================================================================
-    SystemClock { id: clock; precision: SystemClock.Minutes }
-
-    // =====================================================================
     //  LAYOUT
     //  MyBar.qml's shape: margins on the layout, a fillWidth spacer in the
     //  middle, and the two clusters as flat siblings. Each cluster is a Row
@@ -213,124 +205,24 @@ PanelWindow {
         Item { Layout.fillWidth: true }
 
         // ---- right cluster ----
-        // One Row with spacing = itemGap and the margins on the container, the
-        // same shape MyBar.qml uses. Keeping the icons in a single Row also
-        // means Row's integer layout decides positions, instead of RowLayout
-        // rounding each child separately and nudging icons by 1px.
-        Row {
+        RightCluster {
             id: rightCluster
-            Layout.fillHeight: true
-            Layout.alignment: Qt.AlignVCenter
-            spacing: root.itemGap
+            fg:       root.fg
+            fgMid:    root.fgMid
+            fgDim:    root.fgDim
+            fontFamily: root.fontFamily
+            fontWeight: root.fontWeight
 
-            // charge-limit shield
-            Glyph {
-                anchors.verticalCenter: parent.verticalCenter
-                anchors.verticalCenterOffset: root.yDefault
-                text: root.shieldGlyph
-                font.pixelSize: 18
-                color: root.limitOn ? root.fg : root.fgDim
+            itemGap:  root.itemGap
+            yDefault: root.yDefault
 
-                Hit {
-                    onClicked: {
-                        chargeLimit.set(!chargeLimit.limitOn)
-                    }
-                }
-            }
+            shieldGlyph: root.shieldGlyph
+            limitOn:  root.limitOn
+            caffeine: root.caffeine
 
-            // caffeine cup
-            Item {
-                id: caffeineIcon
-                readonly property real s: 1.4
-                readonly property bool active: root.caffeine
-
-                width: Math.round(16 * s)
-                height: Math.round(16 * s)
-                anchors.verticalCenter: parent.verticalCenter
-                anchors.verticalCenterOffset: root.yDefault
-
-                Shape {
-                    width: 16
-                    height: 16
-                    scale: caffeineIcon.s
-                    transformOrigin: Item.TopLeft
-                    preferredRendererType: Shape.CurveRenderer
-
-                    // cup + handle
-                    ShapePath {
-                        strokeColor: caffeineIcon.active ? root.fg : root.fgDim
-                        strokeWidth: 1.5
-                        fillColor: "transparent"
-                        capStyle: ShapePath.RoundCap
-                        joinStyle: ShapePath.RoundJoin
-                        PathSvg {
-                            path: "M 2.5 6.5 L 2.5 11 Q 2.5 13.5 5 13.5 L 8 13.5 Q 10.5 13.5 10.5 11 L 10.5 6.5 Z "
-                                + "M 11 6.5 A 2.5 2.5 0 0 1 11 11.5"
-                        }
-                    }
-
-                    // steam (invisible unless active)
-                    ShapePath {
-                        strokeColor: caffeineIcon.active ? root.fg : "transparent"
-                        strokeWidth: 1.5
-                        fillColor: "transparent"
-                        capStyle: ShapePath.RoundCap
-                        PathSvg { path: "M 5 4.2 C 4 3.2 6 2.2 5 1 M 8 4.2 C 7 3.2 9 2.2 8 1" }
-                    }
-                }
-
-                Hit { onClicked: AppState.toggleCaffeine() }
-            }
-
-            // bluetooth, wifi and battery: shared with the lock, so the two can
-            // never disagree about charge state. The shield and the clock stay
-            // here because they are bar-only.
-            StatusCluster {
-                id: statusCluster
-                anchors.verticalCenter: parent.verticalCenter
-
-                fg:         root.fg
-                fgMid:      root.fgMid
-                fgDim:      root.fgDim
-                gap:        root.itemGap
-                yDefault:   root.yDefault
-                fontFamily: root.fontFamily
-                fontWeight: root.fontWeight
-                limitOn:    root.limitOn
-
-                // Clicks belong to the bar. The lock leaves this false, so a
-                // stray tap there cannot toggle wifi or bluetooth.
-                interactive: true
-                onWifiClicked:      Networking.wifiEnabled = !Networking.wifiEnabled
-                onBluetoothClicked: if (statusCluster.btAdapter)
-                                        statusCluster.btAdapter.enabled = !statusCluster.btAdapter.enabled
-            }
-
-            // clock & date
-            Row {
-                id: clockText
-                anchors.verticalCenter: parent.verticalCenter
-                anchors.verticalCenterOffset: 2
-                spacing: 22
-
-                Glyph {
-                    anchors.verticalCenter: parent.verticalCenter
-                    text: Qt.formatDateTime(clock.date, "MMMM")
-                    font.wordSpacing: -3
-                    
-                }
-
-                Glyph {
-                    anchors.verticalCenter: parent.verticalCenter
-                    text: Qt.formatDateTime(clock.date, "dd")
-                    font.wordSpacing: -3
-                }
-
-                Glyph {
-                    anchors.verticalCenter: parent.verticalCenter
-                    text: Qt.formatDateTime(clock.date, "HH:mm")
-                }
-            }
+            onChargeLimitClicked: chargeLimit.set(!chargeLimit.limitOn)
+            onCaffeineClicked:    AppState.toggleCaffeine()
+            onPluggedInChanged:   chargeLimit.reload()
         }
     }
 

@@ -19,7 +19,14 @@ ShellRoot {
             // Exclusive would steal keys from the terminal running this test.
             keyboardFocus: WlrKeyboardFocus.OnDemand
 
-            LockSurface { anchors.fill: parent; context: ctx }
+            LockSurface {
+                anchors.fill: parent
+                context: ctx
+                // Hardcoded here so the preview has no state-file dependency;
+                // production passes the same path from the lock wrapper.
+                wallpaper: "/home/zenlytic/Pictures/Wallpapers/Main.png"
+                limitOn: true
+            }
         }
     }
 }

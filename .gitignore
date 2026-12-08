@@ -13,3 +13,6 @@ zsh/.zcompdump
 hypr/.claude/
 quickshell/.qmlls.ini
 *.log
+
+# local revert backups for the lock scripts (originals live in git history)
+hypr/scripts/lock/*.old

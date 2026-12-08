@@ -124,8 +124,8 @@ the left or right clusters.
   the row is absent at rest. A `Behavior on opacity` fades in over `wsRevealMs` (150) and
   out over `wsFadeMs` (150).
 - **One restartable timer.** `wsHideTimer` (`wsHoldMs: 1500`, `repeat: false`) is the only
-  timer in the bar; `pokeWorkspaces()` shows the row and restarts it. Every reveal goes
-  through that one function.
+  timer in the bar; `poke()` (now in `WorkspaceState.qml`) shows the row and restarts it.
+  Every reveal goes through that one function.
 - **What triggers it:** raw `workspace` / `workspacev2` events and raw `activespecial`.
   Deliberately *not* `onFocusedIdChanged`, because that also fires once during startup and
   would flash the numerals in on login.
@@ -249,6 +249,39 @@ full-screen capture of the bar, and the open/close cycle of the window tile. The
 file is byte-identical after a load, so nothing rewrites it spuriously.
 
 ---
+
+## Split into modules/bar files
+
+`Bar.qml` was one 696-line file. It is now the layout plus config (221 lines), with
+six siblings in the same directory:
+
+| File | Holds |
+|---|---|
+| `WorkspaceState.qml` | occupancy, `focusedId`, `startId`, `specialName`, `wsVisible`, the raw-event `Connections` and the single hide timer (`Scope`) |
+| `WindowTileState.qml` | the tile's record set, its raw-event `Connections`, and the one-shot `hyprctl clients` seed (`Scope`) |
+| `ChargeLimit.qml` | the sysfs `FileView` and the toggle `Process` (`Scope`) |
+| `LeftCluster.qml` | logo, special labels, window tile |
+| `RightCluster.qml` | shield, caffeine cup, `StatusCluster`, clock |
+| `WorkspaceNumerals.qml` | the centre numerals |
+
+Rules that came out of doing it:
+
+- The three state objects are `Scope`, not `QtObject`: `Scope` has a `children`
+  default property, so the `Timer`/`Connections`/`FileView` children work, and it
+  is reload-aware.
+- A file that sets `Layout.fillHeight` / `Layout.alignment` on its own root needs
+  `import QtQuick.Layouts` **in that file**. Missing it fails at load with
+  "Non-existent attached object", not at lint time (`qmllint` reported 0 errors).
+- The clusters use the same property names as the old `root.*` (`fg`, `itemGap`,
+  `yDefault`, …), so the moved QML body stayed almost verbatim.
+- `Glyph` is duplicated per cluster on purpose, matching `StatusCluster.qml`:
+  inline components cannot cross files, and a shared style object would be a
+  different design change.
+- Clicks are emitted as signals from `RightCluster` and handled in `Bar.qml`, so
+  the cluster keeps no state.
+- Verification was ink-cluster geometry (positions within ±1 px, widths within
+  ±1 px) plus masked pixel diffs; exact pixels are useless because the
+  right-anchored cluster takes a sub-pixel offset from the live battery width.
 
 ## Traps / environment notes
 

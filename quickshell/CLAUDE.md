@@ -19,15 +19,22 @@ import "modules/bar"
 ShellRoot { Bar {} }
 ```
 
-`modules/bar/Bar.qml` is the whole bar (696 lines). There is **no** `OpBar.qml` — the earlier
-"optimised replacement" plan was never created; the optimisation was folded into
-`modules/bar/Bar.qml` directly.
+`modules/bar/Bar.qml` is the bar's entry point and layout (221 lines): config knobs,
+the three state objects, and the `RowLayout` that places the clusters. There is **no**
+`OpBar.qml` — the earlier "optimised replacement" plan was never created; the
+optimisation was folded into `modules/bar/Bar.qml` directly.
 
 Adjacent files:
 
 | File | Role |
 |---|---|
-| `modules/bar/` | holds `Bar.qml`, the whole bar (696 lines). |
+| `modules/bar/Bar.qml` | the bar's entry point: config, the three state objects, and the layout (221 lines). |
+| `modules/bar/LeftCluster.qml` | logo, enabled special-workspace labels, focused-window tile. |
+| `modules/bar/RightCluster.qml` | charge-limit shield, caffeine cup, `StatusCluster`, clock. |
+| `modules/bar/WorkspaceNumerals.qml` | the centre numerals and their reveal/fade. |
+| `modules/bar/WorkspaceState.qml` | occupancy, focus, `startId`, `specialName`, the reveal timer (a `Scope`). |
+| `modules/bar/WindowTileState.qml` | the tile's raw-event record set and startup `hyprctl clients` seed (a `Scope`). |
+| `modules/bar/ChargeLimit.qml` | conservation-mode sysfs read and the toggle command (a `Scope`). |
 | `components/` | holds `StatusCluster.qml`, the battery / wifi / bluetooth cluster, shared with the lock. |
 | `services/` | holds `ShellSettings.qml` and `AppState.qml`, both `pragma Singleton`. |
 | `services/qmldir` | declares those two singletons. Required: a `pragma Singleton` reached by a directory import needs a qmldir, and Quickshell honours a hand-written one and disables its own synthesis for that directory (verified in the log). |
@@ -83,8 +90,8 @@ Current ground truth:
   `1..maxWorkspaces`.
 - Hidden by default: `opacity: 0`, `visible: opacity > 0`.
 - Fade **in** `wsRevealMs` (150), fade **out** `wsFadeMs` (150) after `wsHoldMs` (1500) of
-  no change, driven by one restartable `wsHideTimer` (`root.wsVisible`).
-- Reveal is triggered by `pokeWorkspaces()` from **raw events**, not from
+  no change, driven by one restartable `wsHideTimer` (`workspace.wsVisible`).
+- Reveal is triggered by `poke()` in `WorkspaceState.qml` from **raw events**, not from
   `onFocusedIdChanged`, so startup does not flash the row.
 - Slot `x` animates (`240ms OutCubic`), which is what makes the window slide.
 - Active = `fg` + weight `fontWeight+100`; busy = `fgMid`; empty = `fgDim`.
@@ -225,7 +232,8 @@ and close with `hl.dsp.window.close({ window = "address:0x…" })`.
 
 ## 6. Testing checklist for the tile
 
-Run all of these after any change to `winClass` / `tileWindows` / `winTileText`:
+Run all of these after any change to `winClass` / `tileWindows` / `tileText` (all in
+`WindowTileState.qml`):
 
 1. Focus an **empty** normal workspace → tile reads `Desktop`.
 2. Open an app there → class appears **immediately**.
@@ -262,7 +270,7 @@ newly-opened-app detection (event-driven tile), and removal of `lowIcon` / `fade
 
 - Match the surrounding hand-written style; no new frameworks or helper files for small
   things.
-- One timer only (`wsHideTimer`). Do not add polling timers.
+- One timer only (`wsHideTimer`, in `WorkspaceState.qml`). Do not add polling timers.
 - No `Canvas` for things a `Rectangle` can do.
 - Fixed widths beat shifting layout: a long string must never move the left cluster.
 - Comments explain *why* a non-obvious choice exists — several exist because the obvious

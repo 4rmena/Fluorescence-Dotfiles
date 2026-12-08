@@ -1,7 +1,7 @@
 # CLAUDE.md — Quickshell bar handoff
 
 Owner: zenlytic — Hyprland 0.57.2 (Lua config), CachyOS/Arch, single 1920×1080 `eDP-1`.
-Written: 2026-12-07. Read this before touching `Bar.qml`.
+Written: 2026-12-07. Read this before touching `modules/bar/Bar.qml`.
 
 Everything below was measured on this machine. Where the docs or intuition disagree with
 this file, this file won.
@@ -14,23 +14,29 @@ this file, this file won.
 just:
 
 ```qml
+import "modules/bar"
+
 ShellRoot { Bar {} }
 ```
 
-`Bar.qml` is the whole bar (~895 lines). There is **no** `OpBar.qml` — the earlier
-"optimised replacement" plan was never created; the optimisation was folded into `Bar.qml`
-directly.
+`modules/bar/Bar.qml` is the whole bar (710 lines). There is **no** `OpBar.qml` — the earlier
+"optimised replacement" plan was never created; the optimisation was folded into
+`modules/bar/Bar.qml` directly.
 
 Adjacent files:
 
 | File | Role |
 |---|---|
-| `ShellSettings.qml` | singleton holding `barItemGap`, `barWorkspaceCount`, `barSpecials`, `dashboardKeepAliveMs`. Persists to `state/shell-settings.json`. Note: `Bar.qml` reads only `barItemGap` and `barSpecials`; **`wsCount` is hardcoded to 5**, so `barWorkspaceCount` is currently saved and clamped but has no visible effect. |
+| `modules/bar/` | holds `Bar.qml`, the whole bar (710 lines). |
+| `components/` | holds `StatusCluster.qml`, the battery / wifi / bluetooth cluster, shared with the lock. |
+| `services/` | holds `ShellSettings.qml` and `AppState.qml`, both `pragma Singleton`. |
+| `services/qmldir` | declares those two singletons. Required: a `pragma Singleton` reached by a directory import needs a qmldir, and Quickshell honours a hand-written one and disables its own synthesis for that directory (verified in the log). |
+| `services/ShellSettings.qml` | singleton holding `barItemGap`, `barWorkspaceCount`, `barSpecials`, `dashboardKeepAliveMs`. Persists to `state/shell-settings.json`. Note: `modules/bar/Bar.qml` reads only `barItemGap` and `barSpecials`; **`wsCount` is hardcoded to 5**, so `barWorkspaceCount` is currently saved and clamped but has no visible effect. |
 | `state/shell-settings.json` | runtime values; written temp+rename. |
-| `BAR-CHANGES.md` | detailed change log, ground-truth table, traps. **Read it too.** |
-| `AppState.qml` | owns caffeine so the System settings page stays in sync. |
+| `docs/BAR-CHANGES.md` | detailed change log, ground-truth table, traps. **Read it too.** |
+| `services/AppState.qml` | owns caffeine so the System settings page stays in sync. |
 
-**Known mismatch:** `ShellSettings.specialNames` lists `notion`, but `Bar.qml`'s own
+**Known mismatch:** `ShellSettings.specialNames` lists `notion`, but `modules/bar/Bar.qml`'s own
 `specials` array is only `music` / `sysmon` / `communication`. The bar filters its own list
 through `isSpecialOn`, so turning `notion` on has no visible effect. Don't "fix" one without
 the other.

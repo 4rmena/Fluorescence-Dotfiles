@@ -1,8 +1,7 @@
-# Bar.qml — change log since commit `fc6f713`
+# modules/bar/Bar.qml — change log since commit `fc6f713`
 
-Everything below is **uncommitted** working-tree state. `git diff HEAD -- quickshell/Bar.qml`
-is ~292 insertions / 207 deletions. No other file in this project changed
-(`hypr/modules/keybinds.lua` is modified but unrelated).
+Everything below landed in commit `c349132` (Bar: extract StatusCluster, drop the
+date-format setting).
 
 **If you are picking this up: read the "Ground truth" section first — the original
 task brief describes a bar that no longer exists.**

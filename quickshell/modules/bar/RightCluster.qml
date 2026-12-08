@@ -20,6 +20,7 @@ Row {
     property color  fgMid:   "#b5b5b5"
     property color  fgDim:   "#707070"
     property string fontFamily: "Archivo"
+    property int    fontSize:   16
     property int    fontWeight: 500
 
     property real itemGap:  25
@@ -44,7 +45,7 @@ Row {
     component Glyph: Text {
         color: root.fg
         font.family: root.fontFamily
-        font.pixelSize: 16
+        font.pixelSize: root.fontSize
         font.weight: root.fontWeight
     }
 

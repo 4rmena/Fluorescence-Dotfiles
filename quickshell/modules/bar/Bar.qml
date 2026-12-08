@@ -1,14 +1,8 @@
 import Quickshell
 import Quickshell.Wayland
-import Quickshell.Io
-import Quickshell.Hyprland
-import Quickshell.Bluetooth
-import Quickshell.Networking
 import QtQuick
 import QtQuick.Layouts
-import QtQuick.Shapes
 import "../../services"
-import "../../components"
 
 // The bar: one RowLayout fills it, margins on the layout, and a fillWidth spacer
 // between the clusters, so a group moves by moving one block. The workspace
@@ -61,7 +55,8 @@ PanelWindow {
     readonly property int specialGap: 20
 
     // Text style shared by the special-workspace labels and the window tile, so
-    // the two can never drift apart. Family and weight come from `Glyph`.
+    // the two can never drift apart. Family and weight come from the cluster's
+    // `Glyph`.
     readonly property int wsLabelSize: 17
     readonly property var specials: [
         { name: "music",         label: "Music"         },
@@ -88,21 +83,6 @@ PanelWindow {
     anchors { top: true; left: true; right: true }
     implicitHeight: barHeight
     color: "transparent"
-
-    // =====================================================================
-    //  SMALL REUSABLE PIECES
-    // =====================================================================
-    component Glyph: Text {
-        color: root.fg
-        font.family: root.fontFamily
-        font.pixelSize: root.fontSize
-        font.weight: root.fontWeight
-    }
-
-    component Hit: MouseArea {
-        anchors.fill: parent
-        cursorShape: Qt.PointingHandCursor
-    }
 
     // =====================================================================
     //  STATE
@@ -150,17 +130,6 @@ PanelWindow {
         chargeLimitCmd: root.chargeLimitCmd
     }
     readonly property bool limitOn: chargeLimit.limitOn
-
-    // =====================================================================
-    //  HELPERS
-    // =====================================================================
-    function roman(n) {
-        const map = [[10, "X"], [9, "IX"], [5, "V"], [4, "IV"], [1, "I"]]
-        let s = ""
-        for (const [v, r] of map)
-            while (n >= v) { s += r; n -= v }
-        return s
-    }
 
     // =====================================================================
     //  LAYOUT
@@ -211,6 +180,7 @@ PanelWindow {
             fgMid:    root.fgMid
             fgDim:    root.fgDim
             fontFamily: root.fontFamily
+            fontSize: root.fontSize
             fontWeight: root.fontWeight
 
             itemGap:  root.itemGap
@@ -227,65 +197,25 @@ PanelWindow {
     }
 
     // ---- centre: numeral workspaces, shown only just after a switch ----
-    // A sibling of the RowLayout, anchored to the bar's centre, so it never
-    // participates in left/right layout and cannot shift anything when it
-    // appears or when the window slides.
-    Item {
-        id: wsCentre
-        anchors.centerIn: parent
-        anchors.verticalCenterOffset: root.yWorkspaces
-        width: root.wsSlotW * root.wsCount
-        height: root.wsSlotH
-        clip: true
-        opacity: workspace.wsVisible ? 1 : 0
-        visible: opacity > 0
-        z: 1
+    WorkspaceNumerals {
+        wsVisible: workspace.wsVisible
+        wsRevealMs: root.wsRevealMs
+        wsFadeMs:   root.wsFadeMs
 
-        // Fade direction follows the state that triggered it: appearing uses the
-        // short reveal, disappearing the longer fade, so leaving the workspace
-        // never snaps the numerals away.
-        Behavior on opacity {
-            NumberAnimation {
-                duration: workspace.wsVisible ? root.wsRevealMs : root.wsFadeMs
-            }
-        }
+        wsSlotW:   root.wsSlotW
+        wsSlotH:   root.wsSlotH
+        wsCount:   root.wsCount
+        maxWorkspaces: root.maxWorkspaces
 
-        Repeater {
-            model: root.maxWorkspaces
+        startId:   workspace.startId
+        focusedId: workspace.focusedId
+        occupied:  workspace.occupied
 
-            delegate: Item {
-                id: slot
-                required property int index
-
-                readonly property int wsId: index + 1
-                readonly property int pos: wsId - workspace.startId
-                readonly property bool inWindow: pos >= 0 && pos < root.wsCount
-                readonly property bool active: workspace.focusedId === wsId
-                readonly property bool busy: workspace.occupied.has(wsId)
-
-                x: pos * root.wsSlotW
-                width: root.wsSlotW
-                height: root.wsSlotH
-                opacity: inWindow ? 1 : 0
-                visible: opacity > 0
-
-                Behavior on x       { NumberAnimation { duration: 240; easing.type: Easing.OutCubic } }
-                Behavior on opacity { NumberAnimation { duration: 180 } }
-
-                Glyph {
-                    anchors.centerIn: parent
-                    text: root.roman(slot.wsId)
-                    transform: Translate { y: -1 }
-                    font.family: "Noto Sans"
-                    font.pixelSize: 18
-                    font.weight: slot.active
-                        ? Math.min(900, root.fontWeight + 100)
-                        : root.fontWeight
-                    color: slot.active ? root.fg
-                         : slot.busy   ? root.fgMid
-                         :               root.fgDim
-                }
-            }
-        }
+        yWorkspaces: root.yWorkspaces
+        fg:       root.fg
+        fgMid:    root.fgMid
+        fgDim:    root.fgDim
+        fontFamily: root.fontFamily
+        fontWeight: root.fontWeight
     }
 }

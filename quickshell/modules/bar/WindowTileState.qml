@@ -79,7 +79,6 @@ Scope {
         const r = recordOf(focusedAddr)
         return r && r.title ? winClass + " — " + r.title : winClass
     }
-    readonly property bool tileIsDesktop: tileWindows.length === 0
 
     // Windows that were already open when the bar started never emit
     // `openwindow`, and their `lastIpcObject` may be empty too, so the object

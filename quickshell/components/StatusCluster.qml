@@ -17,7 +17,21 @@ Row {
     property color fgDim: "#707070"
     property real  gap:      25
     property int   yDefault: -1
+
+    // Sizes are injected like the colours, and for the same reason: this file is
+    // mounted from two Quickshell config roots (the bar and the lock), and the
+    // lock cannot import services/Look.qml, so the component must not depend on
+    // it. The defaults are what the lock uses; the bar passes its own.
+    property int   fontSize:    16
+    property int   iconSize:    18
     property int   percentSize: 14
+
+    // The battery cell is drawn, not typed, and the bolt/hold glyphs are fitted
+    // inside it, so none of them can follow a font size. This multiplier moves
+    // that whole cluster together with the text. The bar passes its Look scale;
+    // the lock leaves the default, which is today's geometry exactly.
+    property real scale: 1.0
+
     property string fontFamily: "Archivo"
     property int   fontWeight: 500
 
@@ -68,8 +82,15 @@ Row {
         return n ? n.signalStrength : 0
     }
 
+    // Not connected used to return wifiGlyphs[3], the FULL four-bar icon, so a
+    // machine with the radio off drew a perfect signal. The ladder is
+    // weakest-to-strongest, so index 3 can only ever mean "strongest".
+    // U+F05AA needs a surrogate pair: a "\uf05aa" escape is read as U+F05A plus
+    // a literal "a", which renders as a plain dot (measured).
+    readonly property string wifiOffGlyph: "\udb81\uddaa"   // nf-md-wifi-off, slashed
+
     function wifiGlyph() {
-        if (!wifiConnected) return wifiGlyphs[3]
+        if (!wifiConnected) return wifiOffGlyph
         return wifiGlyphs[Math.min(3, Math.floor(wifiSignal * 4))]
     }
 
@@ -85,7 +106,7 @@ Row {
     component Glyph: Text {
         color: root.fg
         font.family: root.fontFamily
-        font.pixelSize: 16
+        font.pixelSize: root.fontSize
         font.weight: root.fontWeight
     }
 
@@ -97,25 +118,36 @@ Row {
     }
 
     // bluetooth rune
-    Shape {
-        id: btIcon
-        width: 10
-        height: 16
+    // Drawn, not typed, so it needs the same multiplier as the cell. The path is
+    // authored at 10x16 and the wrapper is sized to the scaled result, so layout
+    // and ink stay in step at any scale.
+    Item {
+        id: btBox
+        width:  Math.round(10 * root.scale)
+        height: Math.round(16 * root.scale)
         anchors.verticalCenter: parent.verticalCenter
         anchors.verticalCenterOffset: root.yDefault
-        preferredRendererType: Shape.CurveRenderer
 
-        readonly property color col: root.btConnected ? root.fg
-                                : root.btOn        ? root.fgMid
-                                :                    root.fgDim
+        Shape {
+            id: btIcon
+            width: 10
+            height: 16
+            scale: root.scale
+            transformOrigin: Item.TopLeft
+            preferredRendererType: Shape.CurveRenderer
 
-        ShapePath {
-            strokeColor: btIcon.col
-            strokeWidth: 1.7
-            fillColor: "transparent"
-            capStyle: ShapePath.RoundCap
-            joinStyle: ShapePath.RoundJoin
-            PathSvg { path: "M 1.5 4.5 L 8.5 11.5 L 5 15 L 5 1 L 8.5 4.5 L 1.5 11.5" }
+            readonly property color col: root.btConnected ? root.fg
+                                    : root.btOn        ? root.fgMid
+                                    :                    root.fgDim
+
+            ShapePath {
+                strokeColor: btIcon.col
+                strokeWidth: 1.7
+                fillColor: "transparent"
+                capStyle: ShapePath.RoundCap
+                joinStyle: ShapePath.RoundJoin
+                PathSvg { path: "M 1.5 4.5 L 8.5 11.5 L 5 15 L 5 1 L 8.5 4.5 L 1.5 11.5" }
+            }
         }
 
         Hit { onClicked: root.bluetoothClicked() }
@@ -126,10 +158,21 @@ Row {
         anchors.verticalCenter: parent.verticalCenter
         anchors.verticalCenterOffset: root.yDefault
         text: root.wifiGlyph()
-        font.pixelSize: 18
+        font.pixelSize: root.iconSize
         color: root.wifiColor
 
         Hit { onClicked: root.wifiClicked() }
+    }
+
+    // Fixed-width slot for the percentage. The row is right-anchored, so a
+    // variable-width number shifts the cell, wifi and bluetooth every time a
+    // digit is gained or lost: measured "100%" 37 px, "99%" 29 px, "9%" 21 px,
+    // i.e. an 8-16 px jump at 100->99 and 10->9. Tabular figures do not help
+    // here; they equalise digit widths, not the number of digits.
+    TextMetrics {
+        id: pctSlot
+        text: "100%"
+        font { family: root.fontFamily; pixelSize: root.percentSize; weight: root.fontWeight }
     }
 
     // battery: percentage first, then the cell
@@ -140,16 +183,20 @@ Row {
         Glyph {
             anchors.verticalCenter: parent.verticalCenter
             anchors.verticalCenterOffset: 2
+            // Right-aligned inside the slot so the digits grow leftwards and the
+            // cell keeps its position.
+            width: pctSlot.advanceWidth
+            horizontalAlignment: Text.AlignRight
             text: root.battery === null ? "--%" : root.batteryPercentage + "%"
             font.pixelSize: root.percentSize
         }
 
         Item {
             id: batteryIcon
-            readonly property int bodyW: 22
-            readonly property int bodyH: 12
-            readonly property int nubW:   3
-            readonly property int nubH:   7
+            readonly property int bodyW: Math.round(22 * root.scale)
+            readonly property int bodyH: Math.round(12 * root.scale)
+            readonly property int nubW:  Math.max(1, Math.round(3 * root.scale))
+            readonly property int nubH:  Math.max(1, Math.round(7 * root.scale))
             readonly property int nubGap: -1
 
             width: bodyW + nubGap + nubW
@@ -176,21 +223,13 @@ Row {
                     width: root.batteryPercentage <= 0 ? 0
                         : Math.max(1, Math.round(inner * Math.min(100, root.batteryPercentage) / 100))
                     color: low ? "#ff3b3b" : root.fg
-
-                    SequentialAnimation on opacity {
-                        running: fill.low
-                        loops: Animation.Infinite
-                        NumberAnimation { to: 0.2; duration: 450; easing.type: Easing.InOutSine }
-                        NumberAnimation { to: 1.0; duration: 450; easing.type: Easing.InOutSine }
-                        onRunningChanged: if (!running) fill.opacity = 1.0
-                    }
                 }
 
                 Glyph {
                     visible: root.charging
                     anchors.centerIn: parent
                     text: root.boltGlyph
-                    font.pixelSize: 14
+                    font.pixelSize: Math.round(14 * root.scale)
                     renderType: Text.NativeRendering
                     style: Text.Outline
                     styleColor: "#000000"
@@ -201,7 +240,7 @@ Row {
                     anchors.centerIn: parent
                     anchors.horizontalCenterOffset: -1
                     text: "\uF06C"
-                    font.pixelSize: 15
+                    font.pixelSize: Math.round(15 * root.scale)
                     renderType: Text.NativeRendering
                     style: Text.Outline
                     styleColor: "#000000"

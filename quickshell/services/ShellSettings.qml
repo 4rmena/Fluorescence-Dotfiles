@@ -17,16 +17,12 @@ QtObject {
 
     // ---- defaults (the single source of truth for a fresh install) ----
     readonly property int defaultBarItemGap: 25
-    readonly property int defaultBarWorkspaceCount: 3
     readonly property int defaultDashboardKeepAliveMs: 20000
 
     // ---- values ----
     property int barItemGap: defaultBarItemGap
-    property int barWorkspaceCount: defaultBarWorkspaceCount
 
-    // Which special-workspace labels the bar renders. The four names here must
-    // match the `specials` array in Mybar.qml (music/notion/sysmon/communication).
-    readonly property var specialNames: ["music", "notion", "sysmon", "communication"]
+    readonly property var specialNames: ["music", "sysmon", "communication"]
     property var barSpecials: specialNames.slice()
 
     property int dashboardKeepAliveMs: defaultDashboardKeepAliveMs
@@ -38,7 +34,6 @@ QtObject {
 
     // ---- clamps ----
     function clampGap(v)      { return Math.round(Math.max(10, Math.min(40, v))) }
-    function clampWsCount(v)  { return v >= 5 ? 5 : 3 }
     function clampAlive(v)    { return Math.round(Math.max(5000, Math.min(120000, v))) }
 
     function setSpecial(name, on) {
@@ -56,7 +51,6 @@ QtObject {
 
     function resetAll() {
         root.barItemGap = root.defaultBarItemGap
-        root.barWorkspaceCount = root.defaultBarWorkspaceCount
         root.barSpecials = root.specialNames.slice()
         root.dashboardKeepAliveMs = root.defaultDashboardKeepAliveMs
         root.scheduleSave()
@@ -72,7 +66,6 @@ QtObject {
         if (!root.dirsReady) return
         settingsFile.setText(JSON.stringify({
             barItemGap: root.barItemGap,
-            barWorkspaceCount: root.barWorkspaceCount,
             barSpecials: root.barSpecials,
             dashboardKeepAliveMs: root.dashboardKeepAliveMs
         }, null, 2))
@@ -114,7 +107,6 @@ QtObject {
         try {
             const s = JSON.parse(txt)
             if (typeof s.barItemGap === "number") root.barItemGap = root.clampGap(s.barItemGap)
-            if (typeof s.barWorkspaceCount === "number") root.barWorkspaceCount = root.clampWsCount(s.barWorkspaceCount)
             if (Array.isArray(s.barSpecials))
                 root.barSpecials = root.specialNames.filter(n => s.barSpecials.indexOf(n) >= 0)
             if (typeof s.dashboardKeepAliveMs === "number") root.dashboardKeepAliveMs = root.clampAlive(s.dashboardKeepAliveMs)

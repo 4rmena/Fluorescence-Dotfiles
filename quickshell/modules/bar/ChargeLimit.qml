@@ -5,10 +5,12 @@ import Quickshell.Io
 // Charge limit (ideapad conservation mode), split out of Bar.qml.
 //
 // sysfs has no change notification and FileView.watchChanges does not fire for
-// it, so the value is re-read on plug/unplug, on focus change, and after a
-// toggle — the owner wires those three events to reload()/set(). The lock must
-// never run this (no sudo there), which is why it lives with the bar and is
-// passed around as a plain boolean.
+// it, so the value is re-read on plug/unplug and after a toggle — the owner
+// wires those two events to reload()/set(). Focus changes are deliberately not
+// a trigger: moving between windows says nothing about charge state, and each
+// reload is a live ACPI round-trip (~130 us, no caching), not a memory read.
+// The lock must never run this (no sudo there), which is why it lives with the
+// bar and is passed around as a plain boolean.
 Scope {
     id: root
 

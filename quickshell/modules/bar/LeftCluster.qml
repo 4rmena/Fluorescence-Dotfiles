@@ -17,13 +17,12 @@ Row {
     property color  fg:      "#ffffff"
     property color  fgDim:   "#707070"
     property string fontFamily: "Archivo"
-    property int    fontSize:   16
+    property int    fontSize:   Look.barText
     property int    fontWeight: 500
 
     property int itemGap:      25
     property int yLogo:        -3
     property int yWorkspaces:  -1
-    property int wsLabelSize:  17
     property int wsSlotH:      22
     property int specialGap:   20
 
@@ -33,7 +32,6 @@ Row {
 
     property int    winTileW: 260
     property string winTileText: ""
-    property bool   winTileIsDesktop: false
 
     // Fill the bar's height so "centre" means the bar's centre. A Row only
     // sizes to its tallest child (27px here), and centring that lands on a
@@ -50,10 +48,10 @@ Row {
     }
 
     // The special-workspace labels and the window tile share this, so the two
-    // are always set in exactly the same face. Family and weight come from
-    // `Glyph`; only the size is overridden.
+    // are always set in exactly the same face and size as the clock and date.
+    // Family, size and weight all come from `Glyph`; only the height is set
+    // here, so the ink stays tied to the slot instead of the line spacing.
     component WsLabel: Glyph {
-        font.pixelSize: root.wsLabelSize
         height: root.wsSlotH
         verticalAlignment: Text.AlignVCenter
     }
@@ -69,7 +67,7 @@ Row {
         anchors.verticalCenter: parent.verticalCenter
         anchors.verticalCenterOffset: root.yLogo
         text: root.logoGlyph
-        font.pixelSize: 24
+        font.pixelSize: Look.barLogo
         font.family: "Noto Sans Mono"
     }
 
@@ -114,9 +112,7 @@ Row {
         width: root.winTileW
         elide: Text.ElideRight
         text: root.winTileText
-        // Dimmer than the labels; the placeholder reads dimmer still.
-        color: root.winTileIsDesktop ? root.fg
-             : root.winTileText === "" ? root.fgDim
-             :                           root.fg
+
+        color: root.fg
     }
 }

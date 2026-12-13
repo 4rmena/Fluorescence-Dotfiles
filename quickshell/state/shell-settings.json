@@ -1,9 +1,7 @@
 {
   "barItemGap": 25,
-  "barWorkspaceCount": 3,
   "barSpecials": [
     "music",
-    "notion",
     "sysmon",
     "communication"
   ],

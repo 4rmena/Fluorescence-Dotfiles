@@ -1,10 +1,10 @@
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
-import Quickshell.Io
 import Quickshell.Networking
 import QtQuick.Shapes
 import "../../components"
+import "../../services"
 
 // Right cluster: charge-limit shield, caffeine cup, the shared status cluster
 // (bluetooth / wifi / battery) and the clock. Split out of Bar.qml.
@@ -20,7 +20,7 @@ Row {
     property color  fgMid:   "#b5b5b5"
     property color  fgDim:   "#707070"
     property string fontFamily: "Archivo"
-    property int    fontSize:   16
+    property int    fontSize:   Look.barText
     property int    fontWeight: 500
 
     property real itemGap:  25
@@ -59,7 +59,7 @@ Row {
         anchors.verticalCenter: parent.verticalCenter
         anchors.verticalCenterOffset: root.yDefault
         text: root.shieldGlyph
-        font.pixelSize: 18
+        font.pixelSize: Look.barIcon
         color: root.limitOn ? root.fg : root.fgDim
 
         Hit {
@@ -70,7 +70,9 @@ Row {
     // caffeine cup
     Item {
         id: caffeineIcon
-        readonly property real s: 1.4
+        // Same dial as the type: the cup is drawn geometry, so it cannot follow
+        // a font size and needs the multiplier explicitly.
+        readonly property real s: 1.4 * Look.barScale
         readonly property bool active: root.caffeine
 
         width: Math.round(16 * s)
@@ -123,6 +125,10 @@ Row {
         fgDim:      root.fgDim
         gap:        root.itemGap
         yDefault:   root.yDefault
+        fontSize:   root.fontSize
+        iconSize:   Look.barIcon
+        percentSize: Look.barSmall
+        scale:      Look.barScale
         fontFamily: root.fontFamily
         fontWeight: root.fontWeight
         limitOn:    root.limitOn
@@ -145,18 +151,21 @@ Row {
         Glyph {
             anchors.verticalCenter: parent.verticalCenter
             text: Qt.formatDateTime(clock.date, "MMMM")
-            font.wordSpacing: -3
         }
 
         Glyph {
             anchors.verticalCenter: parent.verticalCenter
             text: Qt.formatDateTime(clock.date, "dd")
-            font.wordSpacing: -3
         }
 
         Glyph {
             anchors.verticalCenter: parent.verticalCenter
             text: Qt.formatDateTime(clock.date, "HH:mm")
+            // Tabular figures. Proportional ones make this 2 px narrower at
+            // 11:11 than at 00:00, and the row is right-anchored, so the left
+            // edge twitched as minutes went by. Measured: 40-42 px
+            // proportional, a flat 42 with tnum.
+            font.features: { "tnum": 1 }
         }
     }
 

@@ -1,4 +1,5 @@
 import QtQuick
+import "../../services"
 
 // The centre workspace numerals, shown only just after a switch.
 //
@@ -15,8 +16,9 @@ Item {
 
     property int wsSlotW: 36
     property int wsSlotH: 22
-    property int wsCount: 5
-    property int maxWorkspaces: 10
+
+    required property int maxWorkspaces
+    required property int wsCount
 
     property int startId:   1
     property int focusedId: 1
@@ -28,6 +30,7 @@ Item {
     property color  fgMid: "#b5b5b5"
     property color  fgDim: "#707070"
     property string fontFamily: "Archivo"
+    property int    fontSize: Look.barText
     property int    fontWeight: 500
 
     anchors.centerIn: parent
@@ -42,7 +45,7 @@ Item {
     component Glyph: Text {
         color: root.fg
         font.family: root.fontFamily
-        font.pixelSize: 16
+        font.pixelSize: root.fontSize
         font.weight: root.fontWeight
     }
 
@@ -89,11 +92,10 @@ Item {
                 anchors.centerIn: parent
                 text: root.roman(slot.wsId)
                 transform: Translate { y: -1 }
-                font.family: "Noto Sans"
-                font.pixelSize: 18
-                font.weight: slot.active
-                    ? Math.min(900, root.fontWeight + 100)
-                    : root.fontWeight
+                font.family: "Noto Sans"     // intentional: roman numerals
+                // Same size and weight as the clock and date, so the bar has one
+                // type voice. Emphasis comes from colour only; there is no
+                // weight bump on the focused slot.
                 color: slot.active ? root.fg
                      : slot.busy   ? root.fgMid
                      :               root.fgDim

@@ -14,8 +14,8 @@ import Quickshell.Hyprland
 Scope {
     id: root
 
-    property int maxWorkspaces: 10
-    property int wsCount: 5
+    required property int maxWorkspaces
+    required property int wsCount
     property int wsHoldMs: 1500
 
     // One scan per change, shared by all slots. Reading t.workspace.id here

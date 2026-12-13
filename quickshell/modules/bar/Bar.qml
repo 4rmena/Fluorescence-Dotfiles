@@ -16,24 +16,28 @@ PanelWindow {
     // =====================================================================
 
     // ---- look ----
+    // The sizes themselves live in services/Look.qml; this is the one knob the
+    // bar still owns, and everything in the strip reads it.
     readonly property string fontFamily: "Archivo"
-    readonly property int    fontSize:   16
+    readonly property int    fontSize:   Look.barText
     readonly property int    fontWeight: 500
-    readonly property color  fg:    "#ffffff"   // active / on
-    readonly property color  fgMid: '#b5b5b5'   // occupied / idle
-    readonly property color  fgDim: '#707070'   // off / empty
+    // Three rungs, one definition: services/Colors.qml. The lock reads the same
+    // file through lock/shared/.
+    readonly property color  fg:    Colors.fg      // active / on
+    readonly property color  fgMid: Colors.fgMid   // occupied / idle
+    readonly property color  fgDim: Colors.fgDim   // off / empty
 
     // ---- layout ----
-    readonly property int barHeight:  42
+    readonly property int barHeight:  38
     readonly property int edgeMargin: 25        // clock distance from right edge
     readonly property int itemGap:    ShellSettings.barItemGap
-    readonly property int wsCount:    5
+    readonly property int wsCount:    3
 
     // vertical nudges (px) so glyphs line up optically. Applied as one offset
     // relative to the logo, so the whole row keeps its rhythm.
-    readonly property int yDefault:    -1
-    readonly property int yLogo:       -3
-    readonly property int yWorkspaces: -1
+    readonly property int yDefault:    3
+    readonly property int yLogo:       1
+    readonly property int yWorkspaces: 3
 
     // ---- behaviour ----
     readonly property int  maxWorkspaces: 10
@@ -54,10 +58,9 @@ PanelWindow {
     readonly property int wsSlotH: 22
     readonly property int specialGap: 20
 
-    // Text style shared by the special-workspace labels and the window tile, so
-    // the two can never drift apart. Family and weight come from the cluster's
-    // `Glyph`.
-    readonly property int wsLabelSize: 17
+    // Text style shared by the special-workspace labels and the window tile.
+    // Size, family and weight are the bar's own, so they read exactly like the
+    // clock and date; there is no separate label size any more.
     readonly property var specials: [
         { name: "music",         label: "Music"         },
         { name: "sysmon",        label: "System"        },
@@ -105,11 +108,6 @@ PanelWindow {
         maxWorkspaces: root.maxWorkspaces
         wsCount: root.wsCount
         wsHoldMs: root.wsHoldMs
-
-        // The shield and the hold glyph both depend on limitOn, and sysfs has
-        // no change notification, so re-read when focus moves (cheap,
-        // non-blocking).
-        onFocusedIdChanged: chargeLimit.reload()
     }
 
     // ---- window tile model ----
@@ -157,7 +155,6 @@ PanelWindow {
             itemGap:       root.itemGap
             yLogo:         root.yLogo
             yWorkspaces:   root.yWorkspaces
-            wsLabelSize:   root.wsLabelSize
             wsSlotH:       root.wsSlotH
             specialGap:    root.specialGap
 
@@ -167,7 +164,6 @@ PanelWindow {
 
             winTileW:      root.winTileW
             winTileText:   tile.tileText
-            winTileIsDesktop: tile.tileIsDesktop
         }
 
         // ---- spacer: pushes the right cluster to the far edge ----
@@ -216,6 +212,7 @@ PanelWindow {
         fgMid:    root.fgMid
         fgDim:    root.fgDim
         fontFamily: root.fontFamily
+        fontSize:   root.fontSize
         fontWeight: root.fontWeight
     }
 }

@@ -178,11 +178,7 @@ PanelWindow {
     // never re-notified on a toggle, so a binding on it goes stale. The
     // `activespecial` raw event is therefore the live source, with the
     // monitor value only seeding the state at startup.
-    property string specialName: {
-        const m = Hyprland.focusedMonitor
-        const sp = m && m.lastIpcObject ? (m.lastIpcObject.specialWorkspace || {}) : {}
-        return sp.name || ""
-    }
+    readonly property string specialName: HyprState.activeSpecialName
     readonly property bool specialActive: specialName !== ""
 
     // ---- window tile model ----
@@ -202,9 +198,6 @@ PanelWindow {
     // `activespecial` say which workspace we are describing. All of it is
     // event-driven: no polling.
 
-    // address -> { cls, title, ws } for every window we have seen open.
-    property var winRecords: ({})
-
     // The workspace the tile describes, by name. For a special workspace this
     // is "special:<name>"; normal workspaces report their name, which equals
     // the bare id unless the workspace was given a custom name. Events always
@@ -220,8 +213,8 @@ PanelWindow {
     // Windows believed to be on that workspace.
     readonly property var tileWindows: {
         const out = []
-        for (const addr in winRecords) {
-            const r = winRecords[addr]
+        for (const addr in HyprState.winRecords) {
+            const r = HyprState.winRecords[addr]
             if (r && r.ws === tileWsName) out.push(addr)
         }
         return out
@@ -229,7 +222,7 @@ PanelWindow {
 
     // The focused address. `Hyprland.activeToplevel` is null on this build even
     // with an obvious focus, so the address comes from `activewindowv2`.
-    property string winAddr: ""
+    readonly property string winAddr: HyprState.focusedAddress
 
     readonly property string focusedAddr: {
         if (winAddr !== "" && tileWindows.indexOf(winAddr) >= 0) return winAddr
@@ -239,7 +232,7 @@ PanelWindow {
     }
 
     function recordOf(addr) {
-        return (addr !== "" && winRecords[addr]) ? winRecords[addr] : null
+        return HyprState.recordOf(addr)
     }
 
     readonly property string winClass: {
@@ -262,52 +255,6 @@ PanelWindow {
         return r && r.title ? winClass + " — " + r.title : winClass
     }
     readonly property bool winTileIsDesktop: tileWindowCount === 0
-
-    // Windows that were already open when the bar started never emit
-    // `openwindow`, and their `lastIpcObject` may be empty too, so the object
-    // graph cannot seed them. One `hyprctl clients` query at startup can, and
-    // it is a single shot rather than a poll.
-    function seedWindowRecords(json) {
-        let list = []
-        try { list = JSON.parse(json) } catch (e) { return }
-        // Merge, not replace: an `openwindow` event may already have landed,
-        // and that record is more current than this snapshot.
-        const next = Object.assign({}, root.winRecords)
-        for (const c of list) {
-            if (!c || !c.address) continue
-            // Hyprland reports "0x…", the events drop the "0x".
-            const addr = String(c.address).replace(/^0x/, "")
-            if (next[addr]) continue
-            const w = c.workspace || {}
-            next[addr] = {
-                cls: c.class || "",
-                title: String(c.title || ""),
-                ws: String(w.name || w.id || "")
-            }
-        }
-        root.winRecords = next
-    }
-
-    function putWindowRecord(addr, ws, cls, title) {
-        const next = Object.assign({}, root.winRecords)
-        next[addr] = { cls: cls || "", title: title || "", ws: String(ws) }
-        root.winRecords = next
-    }
-
-    function dropWindowRecord(addr) {
-        if (!root.winRecords[addr]) return
-        const next = Object.assign({}, root.winRecords)
-        delete next[addr]
-        root.winRecords = next
-    }
-
-    function moveWindowRecord(addr, ws) {
-        const r = root.winRecords[addr]
-        if (!r || String(ws) === r.ws) return
-        const next = Object.assign({}, root.winRecords)
-        next[addr] = { cls: r.cls, title: r.title, ws: String(ws) }
-        root.winRecords = next
-    }
 
     // ---- workspace row reveal ----
     // Starts hidden so there is no flash on startup. Every event that should
@@ -338,49 +285,9 @@ PanelWindow {
         target: Hyprland
         function onRawEvent(e) {
             if (e.name === "activespecial") {
-                // "<special-name>,<monitor>", empty name when it closes. This
-                // is the only live signal; the monitor's IPC object is stale.
-                const i = e.data.indexOf(",")
-                root.specialName = i < 0 ? e.data : e.data.slice(0, i)
                 pokeWorkspaces()
             } else if (e.name === "workspace" || e.name === "workspacev2") {
                 pokeWorkspaces()
-            } else if (e.name === "activewindowv2") {
-                root.winAddr = e.data.trim()
-            } else if (e.name === "activewindow") {
-                // "<class>,<title>", empty when nothing is focused. Clearing the
-                // address keeps the tile blank instead of showing the closed
-                // window's class.
-                if (e.data.startsWith(",")) root.winAddr = ""
-            } else if (e.name === "openwindow") {
-                // "<address>,<workspace>,<class>,<title>" — the only reliable
-                // source for the class. Titles may contain commas, so split
-                // only the first three fields.
-                const parts = e.data.split(",")
-                if (parts.length >= 4) {
-                    const addr = parts[0].trim()
-                    const ws   = parts[1].trim()
-                    const cls  = parts[2].trim()
-                    const title = parts.slice(3).join(",")
-                    root.putWindowRecord(addr, ws, cls, title)
-                }
-            } else if (e.name === "closewindow") {
-                root.dropWindowRecord(e.data.trim())
-            } else if (e.name === "movewindow" || e.name === "movewindowv2") {
-                // movewindow is "<address>,<workspace-name>"; movewindowv2 is
-                // "<address>,<workspace-id>,<workspace-name>". The name is the
-                // last field in both, and the name is what records key on.
-                const parts = e.data.split(",")
-                if (parts.length >= 2)
-                    root.moveWindowRecord(parts[0].trim(), parts[parts.length - 1].trim())
-            } else if (e.name === "windowtitlev2") {
-                // "<address>,<title>"
-                const i = e.data.indexOf(",")
-                if (i > 0) {
-                    const addr = e.data.slice(0, i).trim()
-                    const r = root.recordOf(addr)
-                    if (r) root.putWindowRecord(addr, r.ws, r.cls, e.data.slice(i + 1))
-                }
             }
         }
     }
@@ -419,16 +326,7 @@ PanelWindow {
 
     Process { id: limitSet; onExited: limitFile.reload() }
 
-    // One shot at startup: see seedWindowRecords(). Read-only, and the only way
-    // to know about windows that opened before this process existed.
-    Process {
-        id: clientsSeed
-        command: ["hyprctl", "clients", "-j"]
-        running: true
-        stdout: StdioCollector {
-            onStreamFinished: root.seedWindowRecords(text)
-        }
-    }
+
 
     SystemClock { id: clock; precision: SystemClock.Minutes }
 

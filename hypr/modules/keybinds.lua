@@ -196,3 +196,6 @@ local specials = require("modules.specialworkspaces").specials
 for name, spec in pairs(specials) do
     bind(spec.key, run("hyprctl dispatch 'require(\"modules.specialworkspaces\").toggle(\"" .. name .. "\")'"))
 end
+
+-- Workspace overview
+bind(sup("TAB"), run("qs ipc call overview toggle"))

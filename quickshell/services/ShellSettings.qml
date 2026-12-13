@@ -24,9 +24,9 @@ QtObject {
     property int barItemGap: defaultBarItemGap
     property int barWorkspaceCount: defaultBarWorkspaceCount
 
-    // Which special-workspace labels the bar renders. The four names here must
-    // match the `specials` array in Mybar.qml (music/notion/sysmon/communication).
-    readonly property var specialNames: ["music", "notion", "sysmon", "communication"]
+    // Canonical implemented special workspaces. Keep this aligned with
+    // hypr/modules/specialworkspaces.lua.
+    readonly property var specialNames: ["music", "sysmon", "communication"]
     property var barSpecials: specialNames.slice()
 
     property int dashboardKeepAliveMs: defaultDashboardKeepAliveMs

@@ -28,6 +28,8 @@ Adjacent files:
 | File | Role |
 |---|---|
 | `modules/bar/` | holds `Bar.qml`, the whole bar (710 lines). |
+| `modules/overview/` | holds the IPC-controlled workspace overview. |
+| `services/HyprState.qml` | owns window records, startup client seeding, normal focus, and live special-workspace state. |
 | `components/` | holds `StatusCluster.qml`, the battery / wifi / bluetooth cluster, shared with the lock. |
 | `services/` | holds `ShellSettings.qml` and `AppState.qml`, both `pragma Singleton`. |
 | `services/qmldir` | declares those two singletons. Required: a `pragma Singleton` reached by a directory import needs a qmldir, and Quickshell honours a hand-written one and disables its own synthesis for that directory (verified in the log). |
@@ -36,10 +38,9 @@ Adjacent files:
 | `docs/BAR-CHANGES.md` | detailed change log, ground-truth table, traps. **Read it too.** |
 | `services/AppState.qml` | owns caffeine so the System settings page stays in sync. |
 
-**Known mismatch:** `ShellSettings.specialNames` lists `notion`, but `modules/bar/Bar.qml`'s own
-`specials` array is only `music` / `sysmon` / `communication`. The bar filters its own list
-through `isSpecialOn`, so turning `notion` on has no visible effect. Don't "fix" one without
-the other.
+**Special-workspace source of truth:** `modules/specialworkspaces.lua` and `Bar.qml` use
+`music`, `sysmon`, and `communication`. `ShellSettings.specialNames` is kept aligned to those
+three names. `notion` is not implemented and is not shown.
 
 ---
 
@@ -119,6 +120,26 @@ does not work on this build.
   (no `nmcli` polling).
 - Caffeine cup owned by `AppState`.
 - Clock: three `Glyph`s — full month name, `dd`, `HH:mm`, from `SystemClock`.
+
+---
+
+### 3.1 Workspace overview
+
+`modules/overview/Overview.qml` is a full-screen overlay controlled through
+`qs ipc call overview toggle`. It uses `services/HyprState.qml` instead of reading
+`lastIpcObject` directly.
+
+- The active normal workspace is included even if empty.
+- Empty inactive normal workspaces are hidden.
+- Music, Communication, and System special workspaces are shown only when occupied.
+- Window previews are placeholders using the reliable `openwindow` class record.
+- `Escape` cancels, `Enter` commits, arrows/HJKL move selection, and left-click commits.
+- Normal workspaces dispatch through `hyprctl eval`; special workspaces reuse
+  `modules.specialworkspaces`.
+
+The overview intentionally does not poll or capture live compositor thumbnails in this
+initial implementation. Placeholder window rectangles keep the state and layout testable
+before adding a more expensive capture path.
 
 ---
 

@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import Quickshell.Hyprland
+import "../../services"
 
 // Workspace occupancy, focus, and the transient centre-row reveal.
 //
@@ -37,16 +38,11 @@ Scope {
         Math.min(maxWorkspaces + 1 - wsCount,
                  focusedId - Math.floor(wsCount / 2)))
 
-    // `focusedWorkspace` does NOT change when a special workspace is opened
-    // (verified on this machine: activeworkspace keeps reporting the normal
-    // workspace behind it). The monitor's `lastIpcObject.specialWorkspace` does
-    // carry the name, but it is NOT reactive, so it only seeds the state here;
-    // the `activespecial` raw event below is the live source.
-    property string specialName: {
-        const m = Hyprland.focusedMonitor
-        const sp = m && m.lastIpcObject ? (m.lastIpcObject.specialWorkspace || {}) : {}
-        return sp.name || ""
-    }
+    // `focusedWorkspace` does NOT change when a special workspace is opened.
+    // WindowState seeds the initial value from the focused monitor and owns
+    // live updates from `activespecial`; this scope only uses the event to
+    // reveal the numeral row.
+    readonly property string specialName: WindowState.activeSpecialName
     readonly property bool specialActive: specialName !== ""
 
     // Starts hidden so there is no flash on startup. Every event that should
@@ -71,10 +67,6 @@ Scope {
 
         function onRawEvent(e) {
             if (e.name === "activespecial") {
-                // "<special-name>,<monitor>", empty name when it closes. This
-                // is the only live signal; the monitor's IPC object is stale.
-                const i = e.data.indexOf(",")
-                root.specialName = i < 0 ? e.data : e.data.slice(0, i)
                 root.poke()
             } else if (e.name === "workspace" || e.name === "workspacev2") {
                 root.poke()

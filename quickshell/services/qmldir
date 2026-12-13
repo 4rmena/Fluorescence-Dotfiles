@@ -2,3 +2,4 @@ singleton ShellSettings 1.0 ShellSettings.qml
 singleton AppState 1.0 AppState.qml
 singleton Look 1.0 Look.qml
 singleton Colors 1.0 Colors.qml
+singleton WindowState 1.0 WindowState.qml

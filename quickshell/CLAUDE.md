@@ -15,8 +15,12 @@ just:
 
 ```qml
 import "modules/bar"
+import "modules/overview"
 
-ShellRoot { Bar {} }
+ShellRoot {
+    Bar {}
+    Overview {}
+}
 ```
 
 `modules/bar/Bar.qml` is the bar's entry point and layout (221 lines): config knobs,
@@ -32,25 +36,37 @@ Adjacent files:
 | `modules/bar/LeftCluster.qml` | logo, enabled special-workspace labels, focused-window tile. |
 | `modules/bar/RightCluster.qml` | charge-limit shield, caffeine cup, `StatusCluster`, clock. |
 | `modules/bar/WorkspaceNumerals.qml` | the centre numerals and their reveal/fade. |
-| `modules/bar/WorkspaceState.qml` | occupancy, focus, `startId`, `specialName`, the reveal timer (a `Scope`). |
-| `modules/bar/WindowTileState.qml` | the tile's raw-event record set and startup `hyprctl clients` seed (a `Scope`). |
+| `modules/bar/WorkspaceState.qml` | workspace occupancy, focus, `startId`, and the numeral reveal timer (a `Scope`). |
+| `modules/bar/WindowTileState.qml` | the focused-window tile model, reading shared records from `services/WindowState.qml`. |
+| `modules/overview/Overview.qml` | full-screen occupied-workspace overview, opened through Quickshell IPC. |
+| `modules/overview/qmldir` | registers the local `Overview` type imported by `shell.qml`. |
 | `modules/bar/ChargeLimit.qml` | conservation-mode sysfs read and the toggle command (a `Scope`). |
 | `components/` | holds `StatusCluster.qml`, the battery / wifi / bluetooth cluster, shared with the lock. |
-| `services/` | holds `ShellSettings.qml` and `AppState.qml`, both `pragma Singleton`. |
-| `services/qmldir` | declares those two singletons. Required: a `pragma Singleton` reached by a directory import needs a qmldir, and Quickshell honours a hand-written one and disables its own synthesis for that directory (verified in the log). |
-| `services/ShellSettings.qml` | singleton holding `barItemGap`, `barWorkspaceCount`, `barSpecials`, `dashboardKeepAliveMs`. Persists to `state/shell-settings.json`. Note: `modules/bar/Bar.qml` reads only `barItemGap` and `barSpecials`; **`wsCount` is hardcoded to 5**, so `barWorkspaceCount` is currently saved and clamped but has no visible effect. |
+| `services/` | holds `ShellSettings.qml`, `AppState.qml`, `Look.qml`, `Colors.qml`, and shared `WindowState.qml` singletons. |
+| `services/qmldir` | declares the service singletons. Required: a `pragma Singleton` reached by a directory import needs a qmldir, and Quickshell honours a hand-written one and disables its own synthesis for that directory (verified in the log). |
+| `services/ShellSettings.qml` | singleton holding `barItemGap`, `barSpecials`, and `dashboardKeepAliveMs`. Persists to `state/shell-settings.json`. |
 | `state/shell-settings.json` | runtime values; written temp+rename. |
 | `docs/BAR-CHANGES.md` | detailed change log, ground-truth table, traps. **Read it too.** |
 | `services/AppState.qml` | owns caffeine so the System settings page stays in sync. |
 
-**Known mismatch:** `ShellSettings.specialNames` lists `notion`, but `modules/bar/Bar.qml`'s own
-`specials` array is only `music` / `sysmon` / `communication`. The bar filters its own list
-through `isSpecialOn`, so turning `notion` on has no visible effect. Don't "fix" one without
-the other.
+---
+
+## 2. Workspace overview
+
+`modules/overview/Overview.qml` is toggled by `Super+Tab` through
+`qs ipc call overview toggle`. The main row includes occupied normal workspaces and always
+includes the focused normal workspace. Occupied Music, System, and Communication special
+workspaces appear in a smaller row below. Workspace records are shared with the bar through
+`services/WindowState.qml`; this singleton owns the raw Hyprland events and one startup
+`hyprctl clients -j` seed.
+
+The previews are monochrome placeholders labeled with window classes, not live screenshots.
+Use arrows or HJKL to move selection, Up/Down to switch rows, Enter or click to switch, and
+Escape or a click outside to close.
 
 ---
 
-## 2. Bar layout
+## 3. Bar layout
 
 ```
 logo   Music  System  Communication   <window tile>   …gap…   IV V VI   ♥ ⌭ ᛒ ᯤ 80% ▮   Dec 07 12:32
@@ -69,20 +85,21 @@ Current ground truth:
 
 | Thing | Value |
 |---|---|
-| Body font | `Archivo`, 16px, weight 500 |
-| Special-label / tile font | `wsLabelSize: 17`, shared `WsLabel` component |
-| Numeral font | `"Noto Sans"`, 18px (hardcoded in the delegate) |
-| Logo font | `"Noto Sans Mono"`, 24px |
+| Bar height | 38px |
+| Body font | `Archivo`, 15px at the current `Look.barScale` |
+| Special-label / tile font | shared with the bar body text |
+| Numeral font | `"Noto Sans"`, 15px at the current scale |
+| Logo font | `"Noto Sans Mono"`, 23px at the current scale |
 | Logo glyph | `\uf385` (CachyOS) |
 | `fg` / `fgMid` / `fgDim` | `#ffffff` / `#b5b5b5` / `#707070` |
 | `wsSlotW` / `wsSlotH` / `specialGap` | 36 / 22 / 20 |
-| `maxWorkspaces` / `wsCount` | 10 / 5 |
+| `maxWorkspaces` / `wsCount` | 10 / 3 |
 | `winTileW` | 260 |
 | Volume | **removed entirely** — do not re-add |
 
 ---
 
-## 3. Features and how they actually work
+## 4. Features and how they actually work
 
 ### 3.1 Centre numerals, revealed on switch
 
@@ -129,7 +146,7 @@ does not work on this build.
 
 ---
 
-## 4. The traps that will cost you a day
+## 5. The traps that will cost you a day
 
 These are measured, not guessed. Do not "simplify" past them.
 
@@ -154,7 +171,8 @@ with the same empty payload. Consequences:
 - You cannot filter ghosts with `Object.keys(lastIpcObject).length > 0` — that also hides
   real, newly opened windows. (This mistake was made once already.)
 
-**So the tile uses raw events.** `Connections { target: Hyprland; function onRawEvent(e) }`:
+**`services/WindowState.qml` uses raw events.** The bar tile and overview share the same
+records rather than maintaining separate copies:
 
 | Event | Payload | Use |
 |---|---|---|
@@ -165,10 +183,10 @@ with the same empty payload. Consequences:
 | `activewindowv2` | `<addr>` | focused address |
 | `workspacev2` / `activespecial` | `<id>,<id>` / `special:<name>,<monitor>` | which workspace |
 
-Records live in `winRecords` (`address -> {cls, title, ws}`), keyed by **workspace name**
-(equals the bare id for normal workspaces). Windows open before the bar started never emit
-`openwindow`, so **one** `hyprctl clients -j` runs at startup and merges into `winRecords`.
-That is a single shot, not a poll.
+Records live in `WindowState.records` (`address -> {cls, title, ws}`), keyed by **workspace
+name** (equals the bare id for normal workspaces). Windows open before Quickshell starts
+never emit `openwindow`, so **one** `hyprctl clients -j` runs at startup and merges into the
+records. That is a single shot, not a poll.
 
 **`focusedWorkspace` does not change when a special workspace opens.** `activespecial` is
 the only live signal. The monitor's `lastIpcObject.specialWorkspace` carries the name but
@@ -182,7 +200,7 @@ does **not** re-notify on toggle (measured), so it only seeds the initial value.
 
 ---
 
-## 5. How to run and verify
+## 6. How to run and verify
 
 ```sh
 # restart (kill, then relaunch detached)
@@ -230,10 +248,9 @@ and close with `hl.dsp.window.close({ window = "address:0x…" })`.
 
 ---
 
-## 6. Testing checklist for the tile
+## 7. Testing checklist
 
-Run all of these after any change to `winClass` / `tileWindows` / `tileText` (all in
-`WindowTileState.qml`):
+Run these after changes to `WindowState.qml` or `WindowTileState.qml`:
 
 1. Focus an **empty** normal workspace → tile reads `Desktop`.
 2. Open an app there → class appears **immediately**.
@@ -243,12 +260,15 @@ Run all of these after any change to `winClass` / `tileWindows` / `tileText` (al
 6. Open a special workspace → tile shows `Desktop` if empty, else its window.
 7. Put a window in the special, close it → `Desktop` again.
 8. **Restart the bar** with windows already open → seeded class still shown.
+9. Open the overview → only occupied normal/special workspaces appear, plus the active normal workspace.
+10. Move a window between normal and special workspaces → its preview follows the move.
+11. Escape closes without switching; Enter and click switch to the selected workspace.
 
 Steps 1–3 and 8 are the ones that regressed before; they are the important ones.
 
 ---
 
-## 7. Known open items
+## 8. Known open items
 
 1. Hold glyph is a leaf `\uF06C`; it should be `\uF04C`.
 2. Battery percentage is 14px while surrounding text is 16 — owner's choice, leave it.
@@ -266,7 +286,7 @@ newly-opened-app detection (event-driven tile), and removal of `lowIcon` / `fade
 
 ---
 
-## 8. Style expectations from the owner
+## 9. Style expectations from the owner
 
 - Match the surrounding hand-written style; no new frameworks or helper files for small
   things.

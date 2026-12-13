@@ -210,7 +210,8 @@ heights and baselines are identical (both `top 14, bottom 25`).
   property is always null on this build).
 - **Special workspaces:** when one is open, the tile describes `special:<name>` instead of
   the normal workspace behind it.
-- **The tile is driven by raw events, not by the object graph.** This is the fix for
+- **The tile is driven by raw events, not by the object graph.** `services/WindowState.qml`
+  owns the event records, shared by the tile and workspace overview. This is the fix for
   "newly opened apps are not detected". Measured on this build:
   - A window opened while the bar is running frequently **never** gets a populated
     `lastIpcObject` — it stays at zero keys indefinitely while the window is plainly on
@@ -223,11 +224,11 @@ heights and baselines are identical (both `top 14, bottom 25`).
     source for the class. `closewindow` and `movewindow`/`movewindowv2` keep the record
     set honest, `windowtitlev2` updates titles, and `workspacev2` / `activespecial` say
     which workspace is being described.
-  - Records live in `winRecords` (`address -> {cls, title, ws}`). `activewindowv2` supplies
+  - Records live in `WindowState.records` (`address -> {cls, title, ws}`). `activewindowv2` supplies
     the focused address, with a single-window fallback before the first event.
 - **Startup seed:** windows open before the bar starts never emit `openwindow` and may also
   have an empty `lastIpcObject`, so one `hyprctl clients -j` runs at startup and merges
-  into `winRecords`. It is a single shot, not a poll; the only timer in the bar remains
+  into the shared records. It is a single shot, not a poll; the only timer in the bar remains
   `wsHideTimer`.
 - `Hyprland.activeToplevel` measured **null even with an obvious focus** on this build, and
   `activated` / `focusHistoryID` are stale, so neither is used at all now.
@@ -257,12 +258,21 @@ six siblings in the same directory:
 
 | File | Holds |
 |---|---|
-| `WorkspaceState.qml` | occupancy, `focusedId`, `startId`, `specialName`, `wsVisible`, the raw-event `Connections` and the single hide timer (`Scope`) |
-| `WindowTileState.qml` | the tile's record set, its raw-event `Connections`, and the one-shot `hyprctl clients` seed (`Scope`) |
+| `WorkspaceState.qml` | occupancy, `focusedId`, `startId`, the shared `specialName`, `wsVisible`, workspace reveal connections and the single hide timer (`Scope`) |
+| `WindowTileState.qml` | the tile's focused-window model, reading from `services/WindowState.qml` (`Scope`) |
 | `ChargeLimit.qml` | the sysfs `FileView` and the toggle `Process` (`Scope`) |
 | `LeftCluster.qml` | logo, special labels, window tile |
 | `RightCluster.qml` | shield, caffeine cup, `StatusCluster`, clock |
 | `WorkspaceNumerals.qml` | the centre numerals |
+| `services/WindowState.qml` | shared raw-event window records, focus/special state, and one-shot startup client seed (`pragma Singleton`) |
+
+## Workspace overview
+
+`modules/overview/Overview.qml` uses the shared `WindowState.records` model. It shows
+occupied normal workspaces plus the focused normal workspace, and occupied configured
+special workspaces in a smaller row. Previews are monochrome class-label placeholders;
+the overview does not capture live window images. The panel is opened with
+`qs ipc call overview toggle` (bound to `Super+Tab`).
 
 Rules that came out of doing it:
 

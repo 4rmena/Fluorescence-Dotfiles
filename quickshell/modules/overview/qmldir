@@ -1,2 +1,6 @@
 module modules.overview
 Overview 1.0 Overview.qml
+LivePreview 1.0 LivePreview.qml
+MorphGhost 1.0 MorphGhost.qml
+MorphFrame 1.0 MorphFrame.qml
+WorkspacePreview 1.0 WorkspacePreview.qml

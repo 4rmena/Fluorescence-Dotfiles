@@ -15,6 +15,10 @@ QtObject {
     })
 
     property var records: ({})
+    // True once the startup `hyprctl clients -j` has been applied. Until then an
+    // empty workspace and an empty list are indistinguishable, and the overview
+    // would read "no windows" from data that has not arrived.
+    property bool seeded: false
     property string focusedAddress: ""
     property string activeSpecialName: ""
 
@@ -71,6 +75,7 @@ QtObject {
             ws: String(workspace)
         }
         records = next
+        seeded = true
     }
 
     function dropRecord(address) {
@@ -113,6 +118,9 @@ QtObject {
             clients = JSON.parse(json)
         } catch (error) {
             console.warn("WindowState: unable to parse Hyprland clients: " + error)
+            // Nothing will arrive to fix this, so release the wait rather than
+            // leaving a caller blocked on a seed that failed.
+            seeded = true
             return
         }
 
@@ -175,12 +183,38 @@ QtObject {
         }
     }
 
-    Component.onCompleted: {
-        const monitor = Hyprland.focusedMonitor
-        const special = monitor && monitor.lastIpcObject
-            ? monitor.lastIpcObject.specialWorkspace || {}
-            : {}
-        activeSpecialName = special.name || ""
+    // Which special is showing is seeded by a query, not by the cached monitor
+    // object. `lastIpcObject` is a snapshot taken on a monitor event and it is
+    // empty this early in startup, so a shell that started while a special was
+    // already open believed no special was showing - and the overview drew the
+    // current workspace without the windows that were on screen above it. The
+    // event below covers every later toggle; this covers the state at launch.
+    property Process specialSeed: Process {
+        command: ["hyprctl", "monitors", "-j"]
+        running: true
+        stdout: StdioCollector {
+            onStreamFinished: root.seedActiveSpecial(text)
+        }
+    }
+
+    function seedActiveSpecial(json) {
+        let monitors
+        try {
+            monitors = JSON.parse(json)
+        } catch (error) {
+            console.warn("WindowState: unable to parse Hyprland monitors: " + error)
+            return
+        }
+        for (const monitor of monitors) {
+            const special = monitor && monitor.specialWorkspace
+                ? monitor.specialWorkspace
+                : {}
+            const name = String(special.name || "")
+            // A name is "special:music"; the event carries the same form.
+            activeSpecialName = name
+            if (name !== "")
+                return
+        }
     }
 
     property Process clientsSeed: Process {

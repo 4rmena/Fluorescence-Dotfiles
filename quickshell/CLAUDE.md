@@ -39,30 +39,117 @@ Adjacent files:
 | `modules/bar/WorkspaceState.qml` | workspace occupancy, focus, `startId`, and the numeral reveal timer (a `Scope`). |
 | `modules/bar/WindowTileState.qml` | the focused-window tile model, reading shared records from `services/WindowState.qml`. |
 | `modules/overview/Overview.qml` | full-screen occupied-workspace overview, opened through Quickshell IPC. |
-| `modules/overview/qmldir` | registers the local `Overview` type imported by `shell.qml`. |
+| `modules/overview/LivePreview.qml` | live capture of one window, drawn at its true rect in a preview; `contain` or `cover` fit, `contentOpacity` for the Hyprland opacity rule. `live: false` stops the capture after the first frame and caches the offscreen layer - but only after that frame has been painted (`painted`), or the cache holds the empty layer and the preview stays blank. |
+| `modules/overview/WorkspacePreview.qml` | one normal workspace as a preview tile: frame, up to four windows at their true size and place, label, click. The caller sets width and height, and passes `workspaceArea` (the monitor minus what the bar reserves) plus `geometry` (each window's rect), so the centred tile and the strip previews are the same component. One uniform `contentScale` maps the area into the frame, and `windowRect(address)` is the single source of the rect a window's capture occupies - the delegate and the morph both read it. The frame is the workspace, so its aspect is the area's, not 16:9. |
+| `modules/overview/MorphGhost.qml` | one window in flight between its real screen rect and its true rect in the centred tile (and back on close). Draws the window's own capture, so the flight is a copy rather than the real window. |
+| `modules/overview/MorphFrame.qml` | the centre tile's border in flight: from the workspace frame into the tile's frame rect, and back out on close, on the ghosts' exact duration and curve so the two cannot drift. |
+| `modules/overview/qmldir` | registers the local `Overview`, `LivePreview`, `MorphGhost`, `MorphFrame` and `WorkspacePreview` types. Required: a hand-written qmldir turns off implicit import, so every file in the directory must be listed. |
 | `modules/bar/ChargeLimit.qml` | conservation-mode sysfs read and the toggle command (a `Scope`). |
 | `components/` | holds `StatusCluster.qml`, the battery / wifi / bluetooth cluster, shared with the lock. |
-| `services/` | holds `ShellSettings.qml`, `AppState.qml`, `Look.qml`, `Colors.qml`, and shared `WindowState.qml` singletons. |
+| `services/` | holds `ShellSettings.qml`, `AppState.qml`, `Look.qml`, `Colors.qml`, `Motion.qml`, and shared `WindowState.qml` singletons. |
 | `services/qmldir` | declares the service singletons. Required: a `pragma Singleton` reached by a directory import needs a qmldir, and Quickshell honours a hand-written one and disables its own synthesis for that directory (verified in the log). |
 | `services/ShellSettings.qml` | singleton holding `barItemGap`, `barSpecials`, and `dashboardKeepAliveMs`. Persists to `state/shell-settings.json`. |
 | `state/shell-settings.json` | runtime values; written temp+rename. |
 | `docs/BAR-CHANGES.md` | detailed change log, ground-truth table, traps. **Read it too.** |
 | `services/AppState.qml` | owns caffeine so the System settings page stays in sync. |
+| `services/Wallpaper.qml` | the image the compositor is displaying, resolved by `awww query` with a `state.json` fallback; `refresh()` is called once per overview open and `url` is the path as an escapable `file://` URL. |
+| `services/Motion.qml` | Hyprland's resolved animation timing, read from `hyprctl -j animations` at start and again on `configreloaded`; `duration(leaf)` in ms and `curve(leaf)` as six numbers for `Easing.BezierSpline`. |
 
 ---
 
 ## 2. Workspace overview
 
 `modules/overview/Overview.qml` is toggled by `Super+Tab` through
-`qs ipc call overview toggle`. The main row includes occupied normal workspaces and always
-includes the focused normal workspace. Occupied Music, System, and Communication special
-workspaces appear in a smaller row below. Workspace records are shared with the bar through
-`services/WindowState.qml`; this singleton owns the raw Hyprland events and one startup
-`hyprctl clients -j` seed.
+`qs ipc call overview toggle`. The workspace you are on is one large tile in the middle of the
+screen; the strip along the top holds the other occupied normal workspaces. Special workspaces have
+no tiles of their own - the one that is showing is drawn inside the centre tile, as part of what is
+on screen.
 
-The previews are monochrome placeholders labeled with window classes, not live screenshots.
-Use arrows or HJKL to move selection, Up/Down to switch rows, Enter or click to switch, and
-Escape or a click outside to close.
+Every preview draws the wallpaper under its windows (`WorkspacePreview.wallpaper` /
+`monitorSize`, from `Wallpaper.url`), because a capture is opaque while Hyprland draws the real
+window at 70%: without it the tile composites that 70% over a flat `#090909` instead of over the
+image the desktop composites over. It is the monitor rect scaled by the same `contentScale` as the
+windows, `PreserveAspectCrop` (what awww does), `sourceSize` at the monitor size, `mipmap: true`.
+The tile's border is an overlay drawn after the windows, not the frame's own border, because a
+Rectangle paints its border before its children and the wallpaper covered it.
+
+A special workspace that is showing is drawn **in the centre tile as well**, above the workspace's
+own windows, because Hyprland draws it above them and keeps reporting the normal workspace as
+active. `centreAddresses` is the workspace's windows plus the showing special's, in that order -
+appending is the rule, since previews paint back to front. `WindowState.activeSpecialName` is
+seeded by a `hyprctl monitors -j` query (not `lastIpcObject`, which is empty at startup) and then
+kept current by `activespecial`. Workspace
+records are shared with the bar through `services/WindowState.qml`; this singleton owns the
+raw Hyprland events and one startup `hyprctl clients -j` seed.
+
+Every size in the overview is written in pixels for a 1920x1080 screen and scaled to the
+monitor (`widthScale`/`heightScale` from `screen.width`/`screen.height`, with `across()` and
+`down()`; `WorkspacePreview` takes it as `uiScale`). The reference has to be the monitor, not
+the surface, which is 38 px shorter because of the bar. Only 1 px borders and insets stay
+unscaled.
+
+The centred tile takes the largest frame that fits between the strip and the hint, so it is sized
+from the space left over rather than from a constant, and a taller strip pushes it down instead of
+colliding with it. Its aspect is the workspace's - the monitor minus what the bar reserves, so
+1920x1042 (1.843) here, not 16:9 - because the frame *is* the workspace the windows are placed in.
+It is height-bound, so `stripFrameHeight` (110) is the size knob: the band is a fixed short height,
+which gives the centre 1467x796. A strip tile's width comes from that height at the same aspect, so
+203x110, and the tiles shrink together when too many workspaces are open to fit. The row's band is
+reserved from the lists that populate it (`stripBandHeight`), not read back from the laid-out row,
+so the tile is in its final place on the first layout pass and the flight never builds against a
+rect that then moves.
+
+The previews are live window captures from `modules/overview/LivePreview.qml` (see
+`docs/BAR-CHANGES.md` for the capture rules and the crash it guards against), with each
+window's class label over the content. The centred tile always captures; of the strip only
+the selected preview does, and the rest hold the frame taken when the overview opened. A
+committed switch is dispatched after the surface hides (`pendingSwitch`), because dispatching
+it while the layer still holds the keyboard lets the focus restore undo it.
+The centred tile is frozen at the workspace the overview opened on, so selecting a workspace
+never moves it: the strip is the choice, the centre is where you still are. A workspace key
+handled by `hypr/modules/keybinds.lua` selects its tile instead of switching behind the
+overview, through `qs ipc call overview workspace N`; the same handler dispatches directly when
+the overview is closed, which also covers the surface's lingering close.
+
+Opening and closing fly the centre tile's windows. A layer surface cannot transform real
+windows, so each shown window (up to the four the tile draws, in its stacking order) is drawn as a
+*ghost*: its own `ScreencopyView` at its real screen rect, animated in x/y/width/height into the
+rect `windowRect()` puts it in - the same call the delegate lays out from - 18 ms per window, with
+the scrim already ramping so the copy never separates
+visibly from a bright original. Close builds the reverse flight while the tile is still up and
+hides the surface after the ghosts land. If the geometry or a first frame is missing, the copies
+are abandoned; the frame still flies, and the overview otherwise crossfades as it used to. Window
+rects come from `hyprctl clients -j` at both ends because `toplevel.lastIpcObject` is empty on this
+build.
+
+Duration and curve are not chosen in this file: `services/Motion.qml` reads Hyprland's own
+animation tree (`hyprctl -j animations`) at start and on `configreloaded`, and the flight uses
+`windowsMove` - the animation for a window changing rect, which is what the ghost does. Both
+directions use it, because `windowsMove` has no `Out` counterpart. On this machine that is
+350 ms with the `new` curve, measured as a 353 ms flight. Hyprland's speed value is in
+deciseconds (`progress = (elapsed_ms / 100) / speed`), and its beziers are CSS curves, so the
+two control points go straight into `Easing.BezierSpline` - with **six** numbers, since a
+four-number `bezierCurve` is accepted silently and runs linear.
+
+The tile's border flies too (`modules/overview/MorphFrame.qml`). It is the fourth moving
+element, on the ghosts' duration and curve and with no stagger, from the workspace frame into the
+tile's frame rect on open and back out on close - so the border belongs to the workspace, not to
+the windows inside it. Both ends land exactly on a
+rect the tile also draws, so the tile's own border is suppressed only while the frame owns it
+(from the mapping frame on open, from the close build on close) and is handed back on the
+frame's landing frame without a seam. Before this the border had no animation: it appeared with
+the tile and was dropped when the close flight began, while the windows it frames took 350 ms.
+
+An empty workspace has no ghosts, so its border used to pop in and off. The frame is now built for
+the flight on its own (`beginOpenFlight()` / `beginCloseFlight()` when `morphFrameVisible` is
+false), and a frame-only landing ends the flight in `morphFrameLanded()` - there is no ghost to
+report the end. Measured: empty ws2, a tiled 1880x1012 window, a floating 1536x864 one and the
+Music special all report open `from 0,0 1920x1042 to 227,178 1467x796` and close
+`from 227,178 1467x796 to 0,0 1920x1042`, on that same `windowsMove`.
+
+Nothing is selected when the overview opens. Arrows or HJKL walk the strip, digits select a
+workspace by number, Up/Down jump to the first normal or special preview, Enter or click
+switches, and Escape or a click outside closes.
 
 ---
 
@@ -186,7 +273,10 @@ records rather than maintaining separate copies:
 Records live in `WindowState.records` (`address -> {cls, title, ws}`), keyed by **workspace
 name** (equals the bare id for normal workspaces). Windows open before Quickshell starts
 never emit `openwindow`, so **one** `hyprctl clients -j` runs at startup and merges into the
-records. That is a single shot, not a poll.
+records. That is a single shot, not a poll. `WindowState.seeded` turns true when that seed has
+been applied (or failed), which is how a caller tells "this workspace is empty" from "the list has
+not arrived yet" - the overview uses it to decide whether a ghostless open is a real empty
+workspace or a build that ran too early.
 
 **`focusedWorkspace` does not change when a special workspace opens.** `activespecial` is
 the only live signal. The monitor's `lastIpcObject.specialWorkspace` carries the name but
@@ -207,7 +297,7 @@ does **not** re-notify on toggle (measured), so it only seeds the initial value.
 for p in $(ps -eo pid,args | grep -E '^\s*[0-9]+ qs$' | awk '{print $1}'); do kill $p; done
 sleep 4
 env -u XDG_CONFIG_HOME XDG_CONFIG_HOME=/home/zenlytic/.config \
-    QSG_RENDER_LOOP=basic QS_ICON_THEME=Papirus \
+    QSG_RENDER_LOOP=threaded QS_ICON_THEME=Papirus \
     setsid nohup qs > /tmp/opencode/bar.log 2>&1 < /dev/null &
 sleep 10
 sed 's/\x1b\[[0-9;]*m//g' /tmp/opencode/bar.log | tr -d '\000' \
@@ -215,6 +305,14 @@ sed 's/\x1b\[[0-9;]*m//g' /tmp/opencode/bar.log | tr -d '\000' \
 ```
 
 Success is **`Configuration Loaded`** with no `caused by` and no `WARN scene`.
+
+The render loop matters. `basic` advances every animation on a ~16 ms timer, which quantizes
+the whole shell to 60 fps on this 144 Hz panel - measured at 16 ms per step, so the morph's
+front-loaded curve moved in two or three visible jumps. `threaded` is frame-driven: the same
+measurement gives 6 ms steps in the live overlay. The cost is more frames: the overview went
+from 10.8% to 14.0% of one core open, still 0% closed. Six open/close cycles, then three more
+with four windows on the workspace, produced no crash and no `ScreencopyView` teardown fault
+under the new loop.
 
 ```sh
 # visual check — full screen, then crop with PIL

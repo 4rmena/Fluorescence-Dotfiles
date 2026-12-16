@@ -16,7 +16,7 @@ hl.on("hyprland.start", function()
     hl.exec_cmd("~/.config/hypr/scripts/wallpaper-restore.sh")
 
     -- Quickshell bar
-    hl.exec_cmd("sleep 2 && QSG_RENDER_LOOP=basic QS_ICON_THEME=Papirus qs")
+    hl.exec_cmd("sleep 2 && QSG_RENDER_LOOP=threaded QS_ICON_THEME=Papirus qs")
 
     hl.exec_cmd("gnome-keyring-daemon --start --components=secrets")
 

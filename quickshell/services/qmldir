@@ -3,3 +3,5 @@ singleton AppState 1.0 AppState.qml
 singleton Look 1.0 Look.qml
 singleton Colors 1.0 Colors.qml
 singleton WindowState 1.0 WindowState.qml
+singleton Motion 1.0 Motion.qml
+singleton Wallpaper 1.0 Wallpaper.qml

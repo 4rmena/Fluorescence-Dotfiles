@@ -23,6 +23,7 @@ local CONFIG = {
         opacity    = home .. "/.config/hypr/scripts/opacity.sh",
         screenshot = home .. "/.config/hypr/scripts/screenshot-area.sh",
         pictures   = home .. "/Pictures",
+        wallpaper_picker = home .. "/.config/quickshell/modules/WallpaperPicker.qml",
     },
 }
 
@@ -120,9 +121,40 @@ end
 ---------------------------------------------------------------------------
 -- WORKSPACES (SUPER+1..9,0 -> 1..10)
 ---------------------------------------------------------------------------
+-- While the overview is up, a workspace key should move its selection rather
+-- than switch a workspace behind it. It cannot be left to the overview: Hyprland
+-- runs binds before the key is offered to any surface, so a bound chord never
+-- reaches it. The bind has to decide.
+--
+-- The check is a query on Hyprland's own layer list: no process per keypress,
+-- and when the overview is closed the bind is the plain focus dispatch it has
+-- always been. The namespace is the one Overview.qml sets.
+local OVERVIEW_NAMESPACE = "quickshell:workspace-overview"
+
+local function overview_open()
+    if not hl.get_layers then return false end
+    local ok, layers = pcall(hl.get_layers, { namespace = OVERVIEW_NAMESPACE })
+    if not ok or not layers then return false end
+    for _, layer in ipairs(layers) do
+        if layer.mapped then return true end
+    end
+    return false
+end
+
+local function focus_workspace(i)
+    return function()
+        if overview_open() then
+            -- Selects there and switches on Enter, once the surface has closed.
+            hl.dispatch(run("qs ipc call overview workspace " .. i))
+        else
+            hl.dispatch(hl.dsp.focus({ workspace = i }))
+        end
+    end
+end
+
 for i = 1, 10 do
     local key = i % 10
-    bind(sup(key),               hl.dsp.focus({ workspace = i }))
+    bind(sup(key),               focus_workspace(i))
     bind(sup("SHIFT + " .. key), hl.dsp.window.move({ workspace = i }))
 end
 
@@ -201,3 +233,5 @@ end
 -- WORKSPACE OVERVIEW
 ---------------------------------------------------------------------------
 bind(sup("TAB"), run("qs ipc call overview toggle"))
+
+bind(sup("W"),   run("qs ipc call wallpaperPicker toggle"))

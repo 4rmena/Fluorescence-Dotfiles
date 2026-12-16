@@ -34,7 +34,7 @@ PanelWindow {
         left: true
         right: true
     }
-    color: "#cc15151f"
+    color: "#00000000"
 
     property bool thumbnailsReady: false
     property string statusMessage: " "
@@ -106,119 +106,137 @@ PanelWindow {
         }
     }
 
-    GridView {
-        id: grid
+    Item {
+        id: stage
         anchors.fill: parent
         anchors.margins: 24
-        cellWidth: 220
-        cellHeight: 160
-        model: wallpapers
         clip: true
-
-        visible: picker.thumbnailsReady
-
         focus: true
-        keyNavigationEnabled: true
 
-        onCountChanged: {
-            if (currentIndex < 0 && count > 0)
-                currentIndex = 0
-        }
+        property int currentIndex: 0
 
-        Keys.onEscapePressed: event => {
-            picker.visible = false
+        Keys.onLeftPressed: event => {
+            currentIndex = Math.max(0, currentIndex - 1)
             event.accepted = true
         }
 
+        Keys.onRightPressed: event => {
+            currentIndex = Math.min(wallpapers.count - 1, currentIndex + 1)
+            event.accepted = true
+        }
+
+        function selectCurrentWallpaper() {
+            const tile = walls.itemAt(currentIndex)
+            if (tile)
+                tile.selectWallpaper()
+        }
+
         Keys.onReturnPressed: event => {
-            if (currentItem)
-                currentItem.selectWallpaper()
+            stage.selectCurrentWallpaper()
             event.accepted = true
         }
 
         Keys.onEnterPressed: event => {
-            if (currentItem)
-                currentItem.selectWallpaper()
+            stage.selectCurrentWallpaper()
             event.accepted = true
         }
 
-        delegate: Rectangle {
-            id: tile
-            property bool busy: false
-            required property int index
-            required property string filePath
-            required property string fileName
+        Repeater {
+            id: walls
+            model: wallpapers
 
-            width: grid.cellWidth - 12
-            height: grid.cellHeight - 12
-            color: "#33333d"
-            clip: true
+            delegate: Rectangle {
+                id: tile
 
-            function selectWallpaper() {
-                if (busy)
-                    return
+                required property int index
+                required property string filePath
+                required property string fileName
 
-                busy = true
-                picker.statusMessage = ""
-                checkImage.running = true
-            }
+                readonly property int distanceFromSelected:
+                    index - stage.currentIndex
 
-            Image {
-                anchors.fill: parent
-                source: `${picker.thumbnailDir}/${fileName}.jpg`
-                fillMode: Image.PreserveAspectCrop
-                asynchronous: true
+                width: 420
+                height: 300
+                x: stage.width / 2 - width / 2
+                    + distanceFromSelected * 200
+                y: stage.height / 2 - height / 2
+                scale: Math.max(
+                    0.55,
+                    1 - Math.abs(distanceFromSelected) * 0.12
+                )
+                opacity: Math.max(
+                    0.25,
+                    1 - Math.abs(distanceFromSelected) * 0.2
+                )
+                z: 100 - Math.abs(distanceFromSelected)
+                color: "#33333d"
+                clip: true
 
-                sourceSize.width: width
-                sourceSize.height: height
-                
-            }
-
-            MouseArea {
-                anchors.fill: parent
-                onClicked: {
-                    grid.currentIndex = index
-                    tile.selectWallpaper()
+                Image {
+                    anchors.fill: parent
+                    source: `${picker.thumbnailDir}/${tile.fileName}.jpg`
+                    fillMode: Image.PreserveAspectCrop
+                    asynchronous: true
+                    sourceSize: Qt.size(width, height)
                 }
-            }
 
-            Rectangle {
-                anchors.fill: parent
-                color: "transparent"
-                border.color: "#FFFFFF"
-                border.width: grid.currentIndex === index ? 3 : 0
-                z: 2
-            }
+                MouseArea {
+                    anchors.fill: parent
+                    onClicked: {
+                        stage.currentIndex = tile.index
+                        tile.selectWallpaper()
+                    }
+                }
 
-            Process {
-                id: checkImage
-                command: ["test", "-f", filePath]
+                Rectangle {
+                    anchors.fill: parent
+                    color: "transparent"
+                    border.color: "#FFFFFF"
+                    border.width: stage.currentIndex === tile.index ? 3 : 0
+                    z: 2
+                }
 
-                onExited: (exitCode, exitStatus) => {
-                    if (exitCode === 0) {
-                        applyWallpaper.running = true
-                    } else {
+                function selectWallpaper() {
+                    if (busy)
+                        return
+
+                    busy = true
+                    picker.statusMessage = ""
+                    checkImage.running = true
+                }
+
+                property bool busy: false
+
+                Process {
+                    id: checkImage
+                    command: ["test", "-f", filePath]
+
+                    onExited: (exitCode, exitStatus) => {
+                        if (exitCode === 0) {
+                            applyWallpaper.running = true
+                        } else {
+                            tile.busy = false
+                            picker.statusMessage = `File not found: ${fileName}`
+                        }
+                    }
+                }
+
+                Process {
+                    id: applyWallpaper
+                    command: ["awww", "img", filePath, "-t", "fade"]
+
+                    onExited: (exitCode, exitStatus) => {
                         tile.busy = false
-                        picker.statusMessage = `File not found: ${fileName}`
+
+                        if (exitCode === 0) {
+                            picker.visible = false
+                        } else {
+                            picker.statusMessage = `awww failed (exit code ${exitCode})`
+                        }
                     }
                 }
+
             }
-
-            Process {
-                id: applyWallpaper
-                command: ["awww", "img", filePath, "-t", "fade"]
-
-                onExited: (exitCode, exitStatus) => {
-                    tile.busy = false
-
-                    if (exitCode === 0) {
-                        picker.visible = false
-                    } else {
-                        picker.statusMessage = `awww failed (exit code ${exitCode})`
-                    }
-                }
-            }
-
         }
     }
 }

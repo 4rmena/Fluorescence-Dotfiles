@@ -5,7 +5,7 @@ local home = os.getenv("HOME")
 -- CONFIG: tweak values here
 ---------------------------------------------------------------------------
 local CONFIG = {
-    resize_step = 40,                       -- px per CTRL+H/J/K/L press
+    resize_step = 80,                       -- px per CTRL+H/J/K/L press
 
     -- Floating presets: fraction of the monitor, window is centered
     float_large = { w = 0.80,  h = 0.80 },  -- SUPER + ,
@@ -22,7 +22,7 @@ local CONFIG = {
         lock       = "~/.config/hypr/scripts/lock/lock.sh",
         opacity    = home .. "/.config/hypr/scripts/opacity.sh",
         screenshot = home .. "/.config/hypr/scripts/screenshot-area.sh",
-        pictures   = home .. "/Pictures",
+        pictures   = home .. "/Pictures/Screenshots",
         wallpaper_picker = home .. "/.config/quickshell/modules/WallpaperPicker.qml",
     },
 }
@@ -115,7 +115,7 @@ local step = CONFIG.resize_step
 for _, d in ipairs(directions) do
     bind(sup(d.key),               hl.dsp.focus({ direction = d.name }))
     bind(sup("SHIFT + " .. d.key), hl.dsp.window.move({ direction = d.name }))
-    bind(sup("CTRL + " .. d.key),  hl.dsp.window.resize({ x = d.dx * step, y = d.dy * step }), REPEAT)
+    bind(sup("CTRL + " .. d.key), hl.dsp.window.resize({ x = d.dx * step, y = d.dy * step, relative = true }), REPEAT)
 end
 
 ---------------------------------------------------------------------------

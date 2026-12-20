@@ -11,9 +11,7 @@ hl.on("hyprland.start", function()
     -- Authentication agent for GUI privilege prompts
     hl.exec_cmd("/usr/lib/hyprpolkitagent/hyprpolkitagent")
 
-    -- Wallpaper daemon, then restore whatever theme.py last set
     hl.exec_cmd("awww-daemon")
-    hl.exec_cmd("~/.config/hypr/scripts/wallpaper-restore.sh")
 
     -- Quickshell bar
     hl.exec_cmd("sleep 2 && QSG_RENDER_LOOP=threaded QS_ICON_THEME=Papirus qs")

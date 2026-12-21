@@ -235,3 +235,5 @@ end
 bind(sup("TAB"), run("qs ipc call overview toggle"))
 
 bind(sup("W"),   run("qs ipc call wallpaperPicker toggle"))
+
+bind(sup("I"),   run("qs ipc call dashboard toggle"))

@@ -155,7 +155,7 @@ Rectangle {
     readonly property int yDefault:   3
     readonly property int yLogo:      1
 
-    readonly property string logoGlyph: "\uf385"   // cachyOS, same as the bar
+    readonly property string logoGlyph: "\uf303"   // cachyOS, same as the bar
 
     // ---- entrance / exit (docs/LOCK-MORPH.md) ----
     // The spec's starting timings. They animate the surface, so they live beside

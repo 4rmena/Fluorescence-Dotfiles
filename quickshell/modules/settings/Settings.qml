@@ -1,0 +1,171 @@
+import Quickshell
+import Quickshell.Io
+import Quickshell.Wayland
+import QtQuick
+
+import "../../services"
+
+// Blank dashboard: only the 3D PerspectivePanel card remains.
+// Toggle:  qs ipc call dashboard toggle
+Scope {
+    id: root
+
+    // ---- lifecycle -------------------------------------------------------
+    property bool showing: false      // logical "dashboard is open"
+    property bool mounted: false      // window exists
+    property int keepAliveMs: ShellSettings.dashboardKeepAliveMs   // how long the window stays alive after closing
+
+    function show()   { showing = true }
+    function hide()   { showing = false }
+    function toggle() { showing = !showing } 
+
+    onShowingChanged: {
+        if (showing) {
+            unmountTimer.stop()
+            mounted = true
+        } else {
+            unmountTimer.restart()
+        }
+    }
+
+    Timer {
+        id: unmountTimer
+        interval: Math.max(600, root.keepAliveMs)
+        onTriggered: if (!root.showing) root.mounted = false
+    }
+
+    // ---- card size (fixed, centered) -------------------------------------
+    property real cardMargin: 40
+    property real winW: 0
+    property real winH: 0
+    readonly property real cardWidth: Math.min(1050, Math.max(0, winW - cardMargin * 2))
+    readonly property real cardHeight: Math.min(700, Math.max(0, winH - cardMargin * 2))
+
+    IpcHandler {
+        target: "dashboard"
+        function toggle(): void { root.toggle() }
+        function show(): void { root.show() }
+        function hide(): void { root.hide() }
+        function toggleParallax(): void {
+            ShellSettings.dashboardParallax = !ShellSettings.dashboardParallax
+            ShellSettings.scheduleSave()
+        }
+    }
+
+    // ---- the window: only exists while mounted ---------------------------
+    LazyLoader {
+        active: root.mounted
+
+        PanelWindow {
+            id: win
+
+            property bool warm: false       // fallback so a broken page can't keep the window hidden
+            readonly property bool pageReady: true   // no page loader yet; becomes a real check when pages exist
+            readonly property bool canReveal: sized && (pageReady || warm)
+
+            property bool reveal: false
+            property bool sized: false
+            property bool revealBound: false
+            property int warmFrames: 0
+
+            // Wait until the card has been rendered/cached a few frames, then
+            // bind reveal to `showing` so the 3D open animation starts smoothly.
+            function bindReveal() {
+                if (revealBound) return
+                revealBound = true
+                reveal = Qt.binding(function () { return root.showing })
+            }
+
+            // fallback so a page that fails to load can't keep the window hidden forever
+            Timer {
+                running: true
+                interval: 600
+                onTriggered: win.warm = true
+            }
+
+            // reveal once the card can be shown (page loaded, or the fallback fired)
+            Timer {
+                running: win.canReveal && !win.revealBound
+                interval: 250
+                onTriggered: win.bindReveal()
+            }
+
+            Connections {
+                target: card.Window.window
+                ignoreUnknownSignals: true
+                function onFrameSwapped() {
+                    if (win.sized && win.pageReady && !win.revealBound && ++win.warmFrames >= 3)
+                        win.bindReveal()
+                }
+            }
+
+            anchors { top: true; left: true; right: true; bottom: true }
+            color: "transparent"
+            exclusionMode: ExclusionMode.Ignore
+            WlrLayershell.layer: WlrLayer.Overlay
+            WlrLayershell.namespace: "dashboard"
+            WlrLayershell.keyboardFocus: root.showing ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
+
+            // whole screen takes input while open (backdrop closes on click);
+            // otherwise clicks pass through
+            mask: Region { item: root.showing ? backdrop : null }
+
+            function syncSize() {
+                root.winW = width
+                root.winH = height
+                if (width > 0 && height > 0) sized = true
+            }
+            onWidthChanged: syncSize()
+            onHeightChanged: syncSize()
+            Component.onCompleted: syncSize()
+
+            Rectangle {
+                id: backdrop
+                anchors.fill: parent
+                color: "transparent"
+                focus: root.showing
+
+                MouseArea {
+                    anchors.fill: parent
+                    onClicked: root.hide()
+                }
+            }
+
+            // ---- the 3D tilt/parallax card ----
+            PerspectivePanel {
+                id: card
+                parallaxEnabled: ShellSettings.dashboardParallax
+                x: Math.round((win.width - width) / 2)
+                y: Math.round((win.height - height) / 2)
+                width: Math.round(root.cardWidth)
+                height: Math.round(root.cardHeight)
+                open: win.reveal
+ 
+                cacheContent: true
+                prewarm: win.sized && !win.revealBound
+                fadeDuration: 150
+                popDuration: 170
+                tiltDuration: 220
+                popEasing: Easing.OutCubic
+                closedScale: 0.93
+
+                Rectangle {
+                    anchors.fill: parent
+                    color: "transparent"
+                    border.color: '#ffffff'
+                    border.width: 1
+                }
+
+                // swallow clicks so the backdrop doesn't close the card
+                MouseArea {
+                    anchors.fill: parent
+                    onClicked: {}
+                }
+
+                // NetworkPage { anchors.fill: parent }
+                BluetoothPage { anchors.fill: parent }
+
+            }
+        }
+    }
+}

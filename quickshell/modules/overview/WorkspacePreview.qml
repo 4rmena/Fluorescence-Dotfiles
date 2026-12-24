@@ -66,7 +66,7 @@ Item {
     // The last four, because `addresses` arrives back to front: the top-most are
     // the ones worth the capture, and slicing from the front would have kept the
     // four windows furthest back.
-    readonly property var shownAddresses: addresses.slice(-4)
+    readonly property var shownAddresses: addresses.slice(-100)
 
     // One uniform transform for the whole workspace. Uniform, not per-axis, so a
     // window cannot be stretched by a frame whose aspect differs from the area's
@@ -109,7 +109,7 @@ Item {
             right: parent.right
         }
         height: root.frameHeight
-        color: "#090909"
+        color: 'transparent'
     }
 
     // The picture inside the frame: the wallpaper under the windows, clipped to

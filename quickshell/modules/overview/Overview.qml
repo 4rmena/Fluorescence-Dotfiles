@@ -1215,7 +1215,7 @@ PanelWindow {
         id: scrim
 
         anchors.fill: parent
-        color: "#000000"
+        color: "transparent"
         opacity: root.scrimShown ? 1.00 : 0
 
         Behavior on opacity {

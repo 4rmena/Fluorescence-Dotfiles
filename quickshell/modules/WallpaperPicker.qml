@@ -20,11 +20,42 @@ PanelWindow {
     readonly property string thumbnailScript:
         `${configHome}/quickshell/scripts/thumbnails.sh`
 
+    property bool pickerOpen: false
+    property real revealProgress: 0
+
+    function openPicker() {
+        pickerOpen = true
+        visible = true
+        revealAnimation.to = 1
+        revealAnimation.restart()
+    }
+
+    function closePicker() {
+        pickerOpen = false
+        revealAnimation.to = 0
+        revealAnimation.restart()
+    }
+
     IpcHandler {
         target: "wallpaperPicker"
-
         function toggle(): void {
-            picker.visible = !picker.visible
+            if (picker.pickerOpen)
+                picker.closePicker()
+            else
+                picker.openPicker()
+        }
+    }
+
+    NumberAnimation {
+        id: revealAnimation
+        target: picker
+        property: "revealProgress"
+        duration: 300
+        easing.type: Easing.OutCubic
+
+        onFinished: {
+            if (!picker.pickerOpen && picker.revealProgress === 0)
+                picker.visible = false
         }
     }
 
@@ -34,7 +65,8 @@ PanelWindow {
         left: true
         right: true
     }
-    color: "#00000000"
+
+    color: "transparent"
 
     property bool thumbnailsReady: false
     property string statusMessage: " "
@@ -152,25 +184,34 @@ PanelWindow {
                 required property string filePath
                 required property string fileName
 
-                readonly property int distanceFromSelected:
+                readonly property real distanceFromSelected:
                     index - stage.currentIndex
 
-                width: 420
-                height: 300
+                function depthOffset(distance, falloff) {
+                    const magnitude = Math.abs(distance)
+                    const offset = Math.log(1 + falloff * magnitude) / falloff
+                    return Math.sign(distance) * offset
+                }
+
+                width: 520
+                height: 400
+                color: "#33333d"
+                clip: true
+
                 x: stage.width / 2 - width / 2
-                    + distanceFromSelected * 200
+                + depthOffset(distanceFromSelected, 0.35) * 230
+
                 y: stage.height / 2 - height / 2
-                scale: Math.max(
-                    0.55,
-                    1 - Math.abs(distanceFromSelected) * 0.12
-                )
+
+                z: 100 - Math.abs(distanceFromSelected)
+
+                scale: 1 / (1 + 0.35 * Math.abs(distanceFromSelected))
+
                 opacity: Math.max(
                     0.25,
                     1 - Math.abs(distanceFromSelected) * 0.2
                 )
-                z: 100 - Math.abs(distanceFromSelected)
-                color: "#33333d"
-                clip: true
+
 
                 Image {
                     anchors.fill: parent
@@ -194,6 +235,27 @@ PanelWindow {
                     border.color: "#FFFFFF"
                     border.width: stage.currentIndex === tile.index ? 3 : 0
                     z: 2
+                }
+
+                Behavior on x {
+                    NumberAnimation {
+                        duration: 360
+                        easing.type: Easing.OutCubic
+                    }
+                }
+
+                Behavior on scale {
+                    NumberAnimation {
+                        duration: 360
+                        easing.type: Easing.OutCubic
+                    }
+                }
+
+                Behavior on opacity {
+                    NumberAnimation {
+                        duration: 280
+                        easing.type: Easing.OutCubic
+                    }
                 }
 
                 function selectWallpaper() {

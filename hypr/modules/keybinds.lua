@@ -232,8 +232,20 @@ end
 ---------------------------------------------------------------------------
 -- WORKSPACE OVERVIEW
 ---------------------------------------------------------------------------
-bind(sup("TAB"), run("qs ipc call overview toggle"))
+-- bind(sup("TAB"), run("qs ipc call overview toggle"))
 
 bind(sup("W"),   run("qs ipc call wallpaperPicker toggle"))
 
 bind(sup("I"),   run("qs ipc call dashboard toggle"))
+
+bind(sup("TAB"), function()
+    if not (hl.plugin and hl.plugin.scrolloverview) then return end
+    hl.config({ plugin = { scrolloverview = {
+        scale = 0.7,
+        workspace_gap = 70,
+        layout = "horizontal",
+        wallpaper = 0,  -- one static wallpaper
+        blur = false,
+    } } })
+    hl.plugin.scrolloverview.overview("toggle")
+end)

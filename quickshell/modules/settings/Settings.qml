@@ -177,7 +177,7 @@ Scope {
 
                 Rectangle {
                     anchors.fill: parent
-                    color: "transparent"
+                    color: "#80000000"
                     border.color: '#ffffff'
                     border.width: 1
                 }
@@ -189,11 +189,14 @@ Scope {
                 }
 
                 NetworkPage {
+                    id: networkPage
                     anchors.fill: parent
+                    anchors.margins: 24
                     visible: root.currentPage === "network"
                 }
                 BluetoothPage {
                     anchors.fill: parent
+                    anchors.margins: networkPage.anchors.margins
                     visible: root.currentPage === "bluetooth"
                 }
 

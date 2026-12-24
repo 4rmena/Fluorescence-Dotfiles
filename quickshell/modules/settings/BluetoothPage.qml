@@ -6,6 +6,14 @@ import "../../services"
 Item {
     id: root
 
+    Component.onCompleted: scanDelay.restart()
+
+    Component.onDestruction: {
+            if (Bluetooth.defaultAdapter && Bluetooth.defaultAdapter.enabled) {
+            Bluetooth.defaultAdapter.discovering = false
+        }     
+    }
+
     function startScan() {
         if (Bluetooth.defaultAdapter && Bluetooth.defaultAdapter.enabled) {
             Bluetooth.defaultAdapter.discovering = true
@@ -79,10 +87,20 @@ Item {
 
                 TapHandler {
                     onTapped: {
-                        if (!bluetoothRow.modelData.connected) {
-                            bluetoothRow.modelData.connect()
-                        } else {
+                        if ( bluetoothRow.modelData.connected ) {
                             bluetoothRow.modelData.disconnect()
+                        } else if ( bluetoothRow.modelData.paired ){
+                            bluetoothRow.modelData.connect()
+                        } else { bluetoothRow.modelData.pair() }
+                    }
+                }
+
+                Connections {
+                    target: bluetoothRow.modelData
+
+                    function onPairedChanged() {
+                        if ( bluetoothRow.modelData.paired ) {
+                            bluetoothRow.modelData.connect()
                         }
                     }
                 }

@@ -14,7 +14,7 @@ Scope {
     // describes it, otherwise the focused normal workspace.
     property string specialName: ""
 
-    // false: class only. The title path is kept because the record has it.
+    // false: app name only. The title path is kept because the record has it.
     property bool showTitle: false
 
     // The workspace the tile describes, by name. For a special workspace this
@@ -52,16 +52,27 @@ Scope {
         return r && r.cls ? r.cls : ""
     }
 
+    // NEW: Resolve the raw window class to its .desktop entry's human-readable name.
+    readonly property string appName: {
+        if (winClass === "") return ""
+        const entry = DesktopEntries.byId(winClass) ?? DesktopEntries.heuristicLookup(winClass)
+        if (entry && entry.name) return entry.name
+
+        // Fallback for apps without a .desktop file (e.g., terminal TUIs or custom scripts):
+        // strip reverse-DNS prefixes like "com.mitchellh.ghostty" -> "ghostty"
+        const parts = winClass.split(".")
+        return parts.length > 1 ? parts[parts.length - 1] : winClass
+    }
+
     // Empty string keeps the slot (and its width) in place while nothing is
     // focused. Closing the focused window of several can blank the tile for one
     // event; Hyprland fires `activewindowv2` for the window that inherits focus
     // immediately afterwards.
     readonly property string tileText: {
         if (tileWindows.length === 0) return "Desktop"
-        if (winClass === "") return ""
-        if (!showTitle) return winClass
+        if (appName === "") return ""
+        if (!showTitle) return appName
         const r = recordOf(focusedAddr)
-        return r && r.title ? winClass + " — " + r.title : winClass
+        return r && r.title ? appName + " — " + r.title : appName
     }
-
 }

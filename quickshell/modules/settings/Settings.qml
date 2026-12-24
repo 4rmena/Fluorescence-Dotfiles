@@ -1,3 +1,4 @@
+pragma ComponentBehavior: Bound
 import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
@@ -14,24 +15,31 @@ Scope {
     property bool showing: false      // logical "dashboard is open"
     property bool mounted: false      // window exists
     property int keepAliveMs: ShellSettings.dashboardKeepAliveMs   // how long the window stays alive after closing
-
-    function show()   { showing = true }
-    function hide()   { showing = false }
-    function toggle() { showing = !showing } 
+    property string currentPage: "bluetooth"
+    function show() {
+        showing = true;
+    }
+    function hide() {
+        showing = false;
+    }
+    function toggle() {
+        showing = !showing;
+    }
 
     onShowingChanged: {
         if (showing) {
-            unmountTimer.stop()
-            mounted = true
+            unmountTimer.stop();
+            mounted = true;
         } else {
-            unmountTimer.restart()
+            unmountTimer.restart();
         }
     }
 
     Timer {
         id: unmountTimer
         interval: Math.max(600, root.keepAliveMs)
-        onTriggered: if (!root.showing) root.mounted = false
+        onTriggered: if (!root.showing)
+            root.mounted = false
     }
 
     // ---- card size (fixed, centered) -------------------------------------
@@ -43,12 +51,18 @@ Scope {
 
     IpcHandler {
         target: "dashboard"
-        function toggle(): void { root.toggle() }
-        function show(): void { root.show() }
-        function hide(): void { root.hide() }
+        function toggle(): void {
+            root.toggle();
+        }
+        function show(): void {
+            root.show();
+        }
+        function hide(): void {
+            root.hide();
+        }
         function toggleParallax(): void {
-            ShellSettings.dashboardParallax = !ShellSettings.dashboardParallax
-            ShellSettings.scheduleSave()
+            ShellSettings.dashboardParallax = !ShellSettings.dashboardParallax;
+            ShellSettings.scheduleSave();
         }
     }
 
@@ -56,6 +70,7 @@ Scope {
     LazyLoader {
         active: root.mounted
 
+        // qmllint disable uncreatable-type
         PanelWindow {
             id: win
 
@@ -71,9 +86,12 @@ Scope {
             // Wait until the card has been rendered/cached a few frames, then
             // bind reveal to `showing` so the 3D open animation starts smoothly.
             function bindReveal() {
-                if (revealBound) return
-                revealBound = true
-                reveal = Qt.binding(function () { return root.showing })
+                if (revealBound)
+                    return;
+                revealBound = true;
+                reveal = Qt.binding(function () {
+                    return root.showing;
+                });
             }
 
             // fallback so a page that fails to load can't keep the window hidden forever
@@ -95,11 +113,16 @@ Scope {
                 ignoreUnknownSignals: true
                 function onFrameSwapped() {
                     if (win.sized && win.pageReady && !win.revealBound && ++win.warmFrames >= 3)
-                        win.bindReveal()
+                        win.bindReveal();
                 }
             }
 
-            anchors { top: true; left: true; right: true; bottom: true }
+            anchors {
+                top: true
+                left: true
+                right: true
+                bottom: true
+            }
             color: "transparent"
             exclusionMode: ExclusionMode.Ignore
             WlrLayershell.layer: WlrLayer.Overlay
@@ -108,12 +131,15 @@ Scope {
 
             // whole screen takes input while open (backdrop closes on click);
             // otherwise clicks pass through
-            mask: Region { item: root.showing ? backdrop : null }
+            mask: Region {
+                item: root.showing ? backdrop : null
+            }
 
             function syncSize() {
-                root.winW = width
-                root.winH = height
-                if (width > 0 && height > 0) sized = true
+                root.winW = width;
+                root.winH = height;
+                if (width > 0 && height > 0)
+                    sized = true;
             }
             onWidthChanged: syncSize()
             onHeightChanged: syncSize()
@@ -140,7 +166,7 @@ Scope {
                 width: Math.round(root.cardWidth)
                 height: Math.round(root.cardHeight)
                 open: win.reveal
- 
+
                 cacheContent: true
                 prewarm: win.sized && !win.revealBound
                 fadeDuration: 150
@@ -162,9 +188,57 @@ Scope {
                     onClicked: {}
                 }
 
-                // NetworkPage { anchors.fill: parent }
-                BluetoothPage { anchors.fill: parent }
+                NetworkPage {
+                    anchors.fill: parent
+                    visible: root.currentPage === "network"
+                }
+                BluetoothPage {
+                    anchors.fill: parent
+                    visible: root.currentPage === "bluetooth"
+                }
 
+                Rectangle {
+                    id: networkBtn
+                    anchors.left: parent.left
+                    anchors.bottom: parent.bottom
+                    anchors.margins: 8
+                    width: 70
+                    height: 30
+
+                    color: root.currentPage === "network" ? Colors.fg : Colors.fgMid
+
+                    Text {
+                        anchors.centerIn: parent
+                        text: "Network"
+                        color: "#000000"
+                    }
+
+                    MouseArea {
+                        anchors.fill: parent
+                        onClicked: root.currentPage = "network"
+                    }
+                }
+
+                Rectangle {
+                    anchors.right: parent.right
+                    anchors.bottom: parent.bottom
+                    anchors.margins: 8
+                    width: networkBtn.width
+                    height: networkBtn.height
+
+                    color: root.currentPage === "bluetooth" ? Colors.fg : Colors.fgMid
+
+                    Text {
+                        anchors.centerIn: parent
+                        text: "Bluetooth"
+                        color: "#000000"
+                    }
+
+                    MouseArea {
+                        anchors.fill: parent
+                        onClicked: root.currentPage = "bluetooth"
+                    }
+                }
             }
         }
     }

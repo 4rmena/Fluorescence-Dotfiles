@@ -1,11 +1,10 @@
-import Quickshell
 import QtQuick
 
 Item {
     id: root
 
     implicitWidth: button.width
-    implicitHeight:  button.height
+    implicitHeight: button.height
 
     property bool checked: false
 
@@ -19,7 +18,7 @@ Item {
         id: button
         height: 50
         width: 50
-        
+
         Text {
             anchors.centerIn: parent
             color: "#000000"
@@ -31,8 +30,7 @@ Item {
     MouseArea {
         anchors.fill: parent
         onClicked: {
-            root.toggled(!root.checked)
+            root.toggled(!root.checked);
         }
     }
-
 }

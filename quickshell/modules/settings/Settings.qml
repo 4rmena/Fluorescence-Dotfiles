@@ -192,54 +192,70 @@ Scope {
                     id: networkPage
                     anchors.fill: parent
                     anchors.margins: 24
+                    anchors.leftMargin: sidebar.width + networkPage.anchors.margins
                     visible: root.currentPage === "network"
                 }
+
                 BluetoothPage {
                     anchors.fill: parent
                     anchors.margins: networkPage.anchors.margins
+                    anchors.leftMargin: networkPage.anchors.leftMargin
                     visible: root.currentPage === "bluetooth"
                 }
 
                 Rectangle {
-                    id: networkBtn
+                    id: sidebar
                     anchors.left: parent.left
-                    anchors.bottom: parent.bottom
-                    anchors.margins: 8
-                    width: 70
-                    height: 30
+                    height: parent.height
+                    width: 200
+                    color: "transparent"
 
-                    color: root.currentPage === "network" ? Colors.fg : Colors.fgMid
-
-                    Text {
-                        anchors.centerIn: parent
-                        text: "Network"
-                        color: "#000000"
+                    border {
+                        width: 1
+                        color: Colors.fg
                     }
 
-                    MouseArea {
-                        anchors.fill: parent
-                        onClicked: root.currentPage = "network"
+                    Rectangle {
+                        id: networkBtn
+                        anchors.left: parent.left
+                        anchors.top: parent.top
+                        anchors.margins: 8
+                        width: 70
+                        height: 30
+
+                        color: root.currentPage === "network" ? Colors.fg : Colors.fgMid
+
+                        Text {
+                            anchors.centerIn: parent
+                            text: "Network"
+                            color: "#000000"
+                        }
+
+                        MouseArea {
+                            anchors.fill: parent
+                            onClicked: root.currentPage = "network"
+                        }
                     }
-                }
 
-                Rectangle {
-                    anchors.right: parent.right
-                    anchors.bottom: parent.bottom
-                    anchors.margins: 8
-                    width: networkBtn.width
-                    height: networkBtn.height
+                    Rectangle {
+                        anchors.left: parent.left
+                        anchors.top: networkBtn.bottom
+                        anchors.margins: 8
+                        width: networkBtn.width
+                        height: networkBtn.height
 
-                    color: root.currentPage === "bluetooth" ? Colors.fg : Colors.fgMid
+                        color: root.currentPage === "bluetooth" ? Colors.fg : Colors.fgMid
 
-                    Text {
-                        anchors.centerIn: parent
-                        text: "Bluetooth"
-                        color: "#000000"
-                    }
+                        Text {
+                            anchors.centerIn: parent
+                            text: "Bluetooth"
+                            color: "#000000"
+                        }
 
-                    MouseArea {
-                        anchors.fill: parent
-                        onClicked: root.currentPage = "bluetooth"
+                        MouseArea {
+                            anchors.fill: parent
+                            onClicked: root.currentPage = "bluetooth"
+                        }
                     }
                 }
             }

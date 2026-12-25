@@ -1,3 +1,5 @@
+pragma ComponentBehavior: Bound
+
 import Quickshell
 import Quickshell.Networking
 import QtQuick
@@ -6,26 +8,21 @@ import "../../services"
 Item {
     id: root
 
-    readonly property var wifiDevice:
-        Networking.devices.values.find(d => d.type === DeviceType.Wifi) ?? null
+    readonly property var wifiDevice: Networking.devices.values.find(d => d.type === DeviceType.Wifi) ?? null
 
-    readonly property var activeNetwork:
-        wifiDevice?.networks.values.find(n => n.connected) ?? null
-
-    readonly property int networkCount:
-        wifiDevice?.networks.values.length ?? 0
+    readonly property var activeNetwork: wifiDevice?.networks.values.find(n => n.connected) ?? null
 
     function formatSignal(strength) {
         if (strength === undefined || strength === null || isNaN(strength))
-            return "--%"
-        return `${Math.round(Math.max(0, Math.min(1, strength)) * 100)}%`
+            return "--%";
+        return `${Math.round(Math.max(0, Math.min(1, strength)) * 100)}%`;
     }
 
     property var pendingNetwork: null
     onPendingNetworkChanged: {
-        passwordInput.text = ""
+        passwordInput.text = "";
         if (pendingNetwork !== null) {
-            passwordInput.forceActiveFocus()
+            passwordInput.forceActiveFocus();
         }
     }
 
@@ -43,44 +40,46 @@ Item {
         target: root.attemptedNetwork
 
         function onConnectionFailed(reason) {
-            if ( reason === ConnectionFailReason.NoSecrets) {
-                root.errorMessage = "Wrong Password"
-                root.pendingNetwork = root.attemptedNetwork
+            if (reason === ConnectionFailReason.NoSecrets) {
+                root.errorMessage = "Wrong Password";
+                root.pendingNetwork = root.attemptedNetwork;
             } else {
-                root.errorMessage = "Couldn't Connect"
+                root.errorMessage = "Couldn't Connect";
             }
         }
 
         function onConnectedChanged() {
-            if ( root.attemptedNetwork.connected) {
-                errorMessage = ""
-                root.pendingNetwork = null
+            if (root.attemptedNetwork.connected) {
+                root.errorMessage = "";
+                root.pendingNetwork = null;
             }
         }
-
     }
 
     Column {
         anchors.fill: parent
+
+        PageHeader {
+            header: "Network"
+
+            width: parent.width
+        }
 
         // WiFi ON/OFF Toggle
         Toggle {
             checked: Networking.wifiEnabled
             enabled: Networking.wifiHardwareEnabled && root.wifiDevice !== null
 
-            onToggled: (wanted) => {
-                Networking.wifiEnabled = wanted
+            label: "NETWORK"
+
+            width: parent.width
+
+            onToggled: wanted => {
+                Networking.wifiEnabled = wanted;
             }
         }
 
-        // Connected WiFi
-        Text {
-            text: root.activeNetwork
-                ? `${root.activeNetwork.name}, ${root.networkCount} available`
-                : `Disconnected, ${root.networkCount} available`
-            color: Colors.fg
-        }
-
+        // Password Text
         Text {
             visible: root.pendingNetwork !== null
             text: `Password for ${root.pendingNetwork?.name ?? ""}`
@@ -97,25 +96,25 @@ Item {
 
             onVisibleChanged: {
                 if (visible) {
-                    text = ""
-                    forceActiveFocus()
+                    text = "";
+                    forceActiveFocus();
                 }
             }
 
             onAccepted: {
                 if (root.pendingNetwork && text.length >= 8) {
-                    root.attemptedNetwork = root.pendingNetwork
-                    errorMessage = ""
-                    root.pendingNetwork.connectWithPsk(text)
-                    text = ""
-                    root.pendingNetwork = null
+                    root.attemptedNetwork = root.pendingNetwork;
+                    root.errorMessage = "";
+                    root.pendingNetwork.connectWithPsk(text);
+                    text = "";
+                    root.pendingNetwork = null;
                 }
             }
 
             Keys.onEscapePressed: {
-                text = ""
-                root.pendingNetwork = null
-                errorMessage = ""
+                text = "";
+                root.pendingNetwork = null;
+                root.errorMessage = "";
             }
         }
 
@@ -131,7 +130,10 @@ Item {
             height: 100
             clip: true
 
-            model: root.wifiDevice?.networks ?? null
+            model: ScriptModel {
+                objectProp: "name"
+                values: root.wifiDevice?.networks.values.filter(net => !net.connected) ?? []
+            }
 
             delegate: Row {
                 id: networkRow
@@ -146,12 +148,12 @@ Item {
                     onTapped: {
                         if (!networkRow.modelData.connected) {
                             if (networkRow.modelData.known || networkRow.modelData.security === WifiSecurityType.Open) {
-                                root.pendingNetwork = null
-                                root.attemptedNetwork = networkRow.modelData
-                                errorMessage = ""
-                                networkRow.modelData.connect()
+                                root.pendingNetwork = null;
+                                root.attemptedNetwork = networkRow.modelData;
+                                root.errorMessage = "";
+                                networkRow.modelData.connect();
                             } else {
-                                root.pendingNetwork = networkRow.modelData
+                                root.pendingNetwork = networkRow.modelData;
                             }
                         }
                     }

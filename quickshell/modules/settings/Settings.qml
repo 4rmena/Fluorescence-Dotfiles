@@ -15,7 +15,7 @@ Scope {
     property bool showing: false      // logical "dashboard is open"
     property bool mounted: false      // window exists
     property int keepAliveMs: ShellSettings.dashboardKeepAliveMs   // how long the window stays alive after closing
-    property string currentPage: "bluetooth"
+    property string currentPage: "network"
     function show() {
         showing = true;
     }
@@ -217,7 +217,7 @@ Scope {
                     }
 
                     Rectangle {
-                        id: networkBtn
+                        id: parentBtn
 
                         anchors {
                             left: parent.left
@@ -226,7 +226,7 @@ Scope {
 
                             margins: 8
                             leftMargin: 12
-                            rightMargin: networkBtn.anchors.leftMargin
+                            rightMargin: parentBtn.anchors.leftMargin
                         }
 
                         height: 42
@@ -247,7 +247,7 @@ Scope {
 
                             anchors.verticalCenter: parent.verticalCenter
                             anchors.left: parent.left
-                            anchors.leftMargin: networkBtn.anchors.leftMargin
+                            anchors.leftMargin: parentBtn.anchors.leftMargin
 
                             text: "Network"
                             color: root.currentPage === "network" ? Colors.fg : Colors.fgMid
@@ -259,19 +259,20 @@ Scope {
                         }
                     }
 
+                    // Bluetooth Page
                     Rectangle {
 
                         anchors {
                             left: parent.left
                             right: parent.right
-                            top: networkBtn.bottom
+                            top: parentBtn.bottom
 
-                            margins: networkBtn.anchors.margins
-                            leftMargin: networkBtn.anchors.leftMargin
-                            rightMargin: networkBtn.anchors.rightMargin
+                            margins: parentBtn.anchors.margins
+                            leftMargin: parentBtn.anchors.leftMargin
+                            rightMargin: parentBtn.anchors.rightMargin
                         }
 
-                        height: networkBtn.height
+                        height: parentBtn.height
 
                         color: root.currentPage === "bluetooth" ? "#1AFFFFFF" : "transparent"
 
@@ -288,7 +289,7 @@ Scope {
 
                             anchors.verticalCenter: parent.verticalCenter
                             anchors.left: parent.left
-                            anchors.leftMargin: networkBtn.anchors.leftMargin
+                            anchors.leftMargin: parentBtn.anchors.leftMargin
 
                             text: "Bluetooth"
                             color: root.currentPage === "bluetooth" ? Colors.fg : Colors.fgMid

@@ -9,40 +9,50 @@ Item {
     Component.onCompleted: scanDelay.restart()
 
     Component.onDestruction: {
-            if (Bluetooth.defaultAdapter && Bluetooth.defaultAdapter.enabled) {
-            Bluetooth.defaultAdapter.discovering = false
-        }     
+        if (Bluetooth.defaultAdapter && Bluetooth.defaultAdapter.enabled) {
+            Bluetooth.defaultAdapter.discovering = false;
+        }
     }
 
     function startScan() {
         if (Bluetooth.defaultAdapter && Bluetooth.defaultAdapter.enabled) {
-            Bluetooth.defaultAdapter.discovering = true
-            bluetoothTimer.restart()
+            Bluetooth.defaultAdapter.discovering = true;
+            bluetoothTimer.restart();
         }
     }
-    
+
     Connections {
         target: Bluetooth.defaultAdapter
 
         function onEnabledChanged() {
-            scanDelay.restart()
+            scanDelay.restart();
         }
     }
 
     Column {
         anchors.fill: parent
 
+        PageHeader {
+            header: "Bluetooth"
+
+            width: parent.width
+        }
+
         // Bluetooth ON/OFF Toggle
         Toggle {
             checked: Bluetooth.defaultAdapter?.enabled ?? false
 
-            onToggled: (wanted) => {
-                if ( Bluetooth.defaultAdapter ) {
-                    Bluetooth.defaultAdapter.enabled = wanted
+            label: "BLUETOOTH"
+
+            width: parent.width
+
+            onToggled: wanted => {
+                if (Bluetooth.defaultAdapter) {
+                    Bluetooth.defaultAdapter.enabled = wanted;
                 }
             }
         }
-        
+
         Rectangle {
             width: 50
             height: 50
@@ -68,14 +78,14 @@ Item {
             interval: 10000
             onTriggered: {
                 if (Bluetooth.defaultAdapter && Bluetooth.defaultAdapter.enabled) {
-                    Bluetooth.defaultAdapter.discovering = false
+                    Bluetooth.defaultAdapter.discovering = false;
                 }
             }
         }
 
         ListView {
             width: 200
-            height : 100
+            height: 100
             clip: true
 
             model: Bluetooth.defaultAdapter?.devices ?? null
@@ -87,11 +97,13 @@ Item {
 
                 TapHandler {
                     onTapped: {
-                        if ( bluetoothRow.modelData.connected ) {
-                            bluetoothRow.modelData.disconnect()
-                        } else if ( bluetoothRow.modelData.paired ){
-                            bluetoothRow.modelData.connect()
-                        } else { bluetoothRow.modelData.pair() }
+                        if (bluetoothRow.modelData.connected) {
+                            bluetoothRow.modelData.disconnect();
+                        } else if (bluetoothRow.modelData.paired) {
+                            bluetoothRow.modelData.connect();
+                        } else {
+                            bluetoothRow.modelData.pair();
+                        }
                     }
                 }
 
@@ -99,8 +111,8 @@ Item {
                     target: bluetoothRow.modelData
 
                     function onPairedChanged() {
-                        if ( bluetoothRow.modelData.paired ) {
-                            bluetoothRow.modelData.connect()
+                        if (bluetoothRow.modelData.paired) {
+                            bluetoothRow.modelData.connect();
                         }
                     }
                 }

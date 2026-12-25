@@ -188,6 +188,7 @@ Scope {
                     onClicked: {}
                 }
 
+                // Pages
                 NetworkPage {
                     id: networkPage
                     anchors.fill: parent
@@ -195,7 +196,6 @@ Scope {
                     anchors.leftMargin: sidebar.width + networkPage.anchors.margins
                     visible: root.currentPage === "network"
                 }
-
                 BluetoothPage {
                     anchors.fill: parent
                     anchors.margins: networkPage.anchors.margins
@@ -203,6 +203,7 @@ Scope {
                     visible: root.currentPage === "bluetooth"
                 }
 
+                // SideBar
                 Rectangle {
                     id: sidebar
                     anchors.left: parent.left
@@ -217,18 +218,39 @@ Scope {
 
                     Rectangle {
                         id: networkBtn
-                        anchors.left: parent.left
-                        anchors.top: parent.top
-                        anchors.margins: 8
-                        width: 70
-                        height: 30
 
-                        color: root.currentPage === "network" ? Colors.fg : Colors.fgMid
+                        anchors {
+                            left: parent.left
+                            right: parent.right
+                            top: parent.top
+
+                            margins: 8
+                            leftMargin: 12
+                            rightMargin: networkBtn.anchors.leftMargin
+                        }
+
+                        height: 42
+
+                        color: root.currentPage === "network" ? "#1AFFFFFF" : "transparent"
+
+                        border.width: 1
+                        border.color: root.currentPage === "network" ? Colors.fg : "transparent"
 
                         Text {
-                            anchors.centerIn: parent
+                            id: parentTxt
+
+                            font {
+                                pixelSize: 14
+                                family: "Satoshi Medium"
+                                weight: Font.DemiBold
+                            }
+
+                            anchors.verticalCenter: parent.verticalCenter
+                            anchors.left: parent.left
+                            anchors.leftMargin: networkBtn.anchors.leftMargin
+
                             text: "Network"
-                            color: "#000000"
+                            color: root.currentPage === "network" ? Colors.fg : Colors.fgMid
                         }
 
                         MouseArea {
@@ -238,18 +260,38 @@ Scope {
                     }
 
                     Rectangle {
-                        anchors.left: parent.left
-                        anchors.top: networkBtn.bottom
-                        anchors.margins: 8
-                        width: networkBtn.width
+
+                        anchors {
+                            left: parent.left
+                            right: parent.right
+                            top: networkBtn.bottom
+
+                            margins: networkBtn.anchors.margins
+                            leftMargin: networkBtn.anchors.leftMargin
+                            rightMargin: networkBtn.anchors.rightMargin
+                        }
+
                         height: networkBtn.height
 
-                        color: root.currentPage === "bluetooth" ? Colors.fg : Colors.fgMid
+                        color: root.currentPage === "bluetooth" ? "#1AFFFFFF" : "transparent"
+
+                        border.width: 1
+                        border.color: root.currentPage === "bluetooth" ? Colors.fg : "transparent"
 
                         Text {
-                            anchors.centerIn: parent
+
+                            font {
+                                pixelSize: parentTxt.font.pixelSize
+                                family: parentTxt.font.family
+                                weight: parentTxt.font.weight
+                            }
+
+                            anchors.verticalCenter: parent.verticalCenter
+                            anchors.left: parent.left
+                            anchors.leftMargin: networkBtn.anchors.leftMargin
+
                             text: "Bluetooth"
-                            color: "#000000"
+                            color: root.currentPage === "bluetooth" ? Colors.fg : Colors.fgMid
                         }
 
                         MouseArea {

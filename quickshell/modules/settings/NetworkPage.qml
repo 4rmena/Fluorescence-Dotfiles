@@ -58,6 +58,7 @@ Item {
 
     Column {
         anchors.fill: parent
+        spacing: 12
 
         PageHeader {
             header: "Network"
@@ -76,6 +77,100 @@ Item {
 
             onToggled: wanted => {
                 Networking.wifiEnabled = wanted;
+            }
+        }
+
+        Rectangle {
+            height: 54
+            width: root.width
+
+            color: root.activeNetwork !== null ? "#1AFFFFFF" : "transparent"
+
+            border.width: 1
+            border.color: root.activeNetwork !== null ? Colors.fg : Colors.fgMid
+
+            // Wifi Icon
+            Text {
+                id: wifiIcon
+
+                anchors.left: parent.left
+                anchors.leftMargin: 12
+                anchors.verticalCenter: parent.verticalCenter
+
+                font.pixelSize: 28
+                text: root.activeNetwork?.connected ? "\udb82\udd28" : "\udb82\udd2f"
+                color: Colors.fg
+            }
+
+            Column {
+                anchors.left: wifiIcon.right
+                anchors.leftMargin: wifiIcon.anchors.leftMargin
+                anchors.verticalCenter: parent.verticalCenter
+
+                spacing: 4
+
+                Text {
+                    id: textStyle
+
+                    font {
+                        pixelSize: 14
+                        family: "Satoshi Medium"
+                        weight: Font.DemiBold
+                        letterSpacing: 2.0
+                    }
+
+                    text: root.activeNetwork?.name ?? "Disconnected"
+                    color: Colors.fg
+                }
+
+                Row {
+                    visible: root.activeNetwork?.connected ? true : false
+                    spacing: 10
+
+                    Text {
+                        font {
+                            pixelSize: 10
+                            family: textStyle.font.family
+                            weight: Font.Thin
+                            letterSpacing: textStyle.font.letterSpacing
+                        }
+
+                        text: root.formatSignal(root.activeNetwork?.signalStrength)
+                        color: root.activeNetwork?.connected ? Colors.fg : Colors.fgMid
+                    }
+
+                    Text {
+                        font {
+                            pixelSize: 10
+                            family: textStyle.font.family
+                            weight: Font.Thin
+                            letterSpacing: textStyle.font.letterSpacing
+                        }
+
+                        text: root.activeNetwork ? WifiSecurityType.toString(root.activeNetwork.security) : ""
+                        color: Colors.fg
+                    }
+                }
+            }
+
+            // Disconnect Button
+            Text {
+                anchors.right: parent.right
+                anchors.rightMargin: 12
+                anchors.verticalCenter: parent.verticalCenter
+                font {
+                    pixelSize: 14
+                    family: textStyle.font.family
+                    weight: Font.Normal
+                    letterSpacing: textStyle.font.letterSpacing
+                }
+
+                text: root.activeNetwork?.connected ? "DISCONNECT" : ""
+                color: Colors.fg
+
+                TapHandler {
+                    onTapped: root.activeNetwork?.disconnect()
+                }
             }
         }
 

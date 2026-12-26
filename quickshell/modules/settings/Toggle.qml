@@ -24,10 +24,9 @@ Item {
         color: root.checked ? "#1AFFFFFF" : "transparent"
 
         border.width: 1
-        border.color: root.checked ? Colors.fg : "transparent"
+        border.color: root.checked ? Colors.fg : Colors.fgMid
 
         Text {
-
             font {
                 pixelSize: 14
                 family: "Satoshi Medium"

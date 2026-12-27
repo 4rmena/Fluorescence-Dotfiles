@@ -8,8 +8,10 @@ import "../../services"
 Item {
     id: root
 
+    // Device Network Adapter
     readonly property var wifiDevice: Networking.devices.values.find(d => d.type === DeviceType.Wifi) ?? null
 
+    // Roaming Networks
     readonly property var activeNetwork: wifiDevice?.networks.values.find(n => n.connected) ?? null
 
     function formatSignal(strength) {
@@ -18,6 +20,7 @@ Item {
         return `${Math.round(Math.max(0, Math.min(1, strength)) * 100)}%`;
     }
 
+    // Network Connection Attempt Property
     property var pendingNetwork: null
     onPendingNetworkChanged: {
         passwordInput.text = "";
@@ -25,10 +28,10 @@ Item {
             passwordInput.forceActiveFocus();
         }
     }
-
     property var attemptedNetwork: null
     property var errorMessage: ""
 
+    // Network Scanner
     Binding {
         target: root.wifiDevice
         property: "scannerEnabled"
@@ -36,6 +39,7 @@ Item {
         when: root.wifiDevice !== null
     }
 
+    // Network Connection Attempt Signal Handler
     Connections {
         target: root.attemptedNetwork
 
@@ -60,6 +64,7 @@ Item {
         anchors.fill: parent
         spacing: 12
 
+        // HEADER
         PageHeader {
             header: "Network"
 
@@ -80,6 +85,7 @@ Item {
             }
         }
 
+        // Active Network Card
         Rectangle {
             height: 54
             width: root.width
@@ -109,6 +115,7 @@ Item {
 
                 spacing: 4
 
+                // Network Status
                 Text {
                     id: textStyle
 
@@ -123,10 +130,12 @@ Item {
                     color: Colors.fg
                 }
 
+                // Network Details
                 Row {
                     visible: root.activeNetwork?.connected ? true : false
                     spacing: 10
 
+                    // WiFi Signal
                     Text {
                         font {
                             pixelSize: 10
@@ -139,6 +148,7 @@ Item {
                         color: root.activeNetwork?.connected ? Colors.fg : Colors.fgMid
                     }
 
+                    // WiFi Security
                     Text {
                         font {
                             pixelSize: 10
@@ -167,6 +177,10 @@ Item {
 
                 text: root.activeNetwork?.connected ? "DISCONNECT" : ""
                 color: Colors.fg
+
+                HoverHandler {
+                    cursorShape: Qt.PointingHandCursor
+                }
 
                 TapHandler {
                     onTapped: root.activeNetwork?.disconnect()
@@ -220,9 +234,11 @@ Item {
             color: Colors.fg
         }
 
+        // Network List
         ListView {
-            width: 200
-            height: 100
+            width: parent.width
+            height: 300
+            spacing: 6
             clip: true
 
             model: ScriptModel {
@@ -230,49 +246,77 @@ Item {
                 values: root.wifiDevice?.networks.values.filter(net => !net.connected) ?? []
             }
 
-            delegate: Row {
-                id: networkRow
+            delegate: Rectangle {
+                id: networkCard
 
                 required property var modelData
 
+                height: 44
                 width: ListView.view.width
-                spacing: 8
+
+                color: "transparent"
+
+                border.width: 1
+                border.color: Colors.fg
+
+                HoverHandler {
+                    cursorShape: Qt.PointingHandCursor
+                }
 
                 // Makes the list Cliclkable
                 TapHandler {
                     onTapped: {
-                        if (!networkRow.modelData.connected) {
-                            if (networkRow.modelData.known || networkRow.modelData.security === WifiSecurityType.Open) {
+                        if (!networkCard.modelData.connected) {
+                            if (networkCard.modelData.known || networkCard.modelData.security === WifiSecurityType.Open) {
                                 root.pendingNetwork = null;
-                                root.attemptedNetwork = networkRow.modelData;
+                                root.attemptedNetwork = networkCard.modelData;
                                 root.errorMessage = "";
-                                networkRow.modelData.connect();
+                                networkCard.modelData.connect();
                             } else {
-                                root.pendingNetwork = networkRow.modelData;
+                                root.pendingNetwork = networkCard.modelData;
                             }
                         }
                     }
                 }
 
-                // WiFi List
-                Text {
-                    width: networkRow.width - signal.width - networkRow.spacing
+                Row {
+                    id: networkRow
 
-                    text: networkRow.modelData.name
-                    color: networkRow.modelData.connected ? Colors.fg : Colors.fgMid
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.leftMargin: 12
+                    anchors.rightMargin: networkRow.anchors.leftMargin
+                    anchors.verticalCenter: parent.verticalCenter
 
-                    elide: Text.ElideRight
-                }
+                    spacing: 8
 
-                // WiFi Signal
-                Text {
-                    id: signal
+                    // WiFi List
+                    Text {
+                        font {
+                            pixelSize: textStyle.font.pixelSize
+                            family: textStyle.font.family
+                            weight: textStyle.font.weight
+                            letterSpacing: textStyle.font.letterSpacing
+                        }
 
-                    width: 50
-                    horizontalAlignment: Text.AlignRight
+                        width: networkRow.width - signal.width - networkRow.spacing
 
-                    text: root.formatSignal(networkRow.modelData.signalStrength)
-                    color: networkRow.modelData.connected ? Colors.fg : Colors.fgMid
+                        text: networkCard.modelData.name
+                        color: networkCard.modelData.connected ? Colors.fg : Colors.fgMid
+
+                        elide: Text.ElideRight
+                    }
+
+                    // WiFi Signal
+                    Text {
+                        id: signal
+
+                        width: 50
+                        horizontalAlignment: Text.AlignRight
+
+                        text: root.formatSignal(networkCard.modelData.signalStrength)
+                        color: networkCard.modelData.connected ? Colors.fg : Colors.fgMid
+                    }
                 }
             }
         }

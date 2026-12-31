@@ -1,3 +1,5 @@
+pragma ComponentBehavior: Bound
+
 import Quickshell
 import Quickshell.Services.Notifications
 import QtQuick
@@ -5,8 +7,6 @@ import "../../services/"
 
 Scope {
     id: root
-
-    property var latest: null
 
     NotificationServer {
         id: server
@@ -16,66 +16,92 @@ Scope {
         // Note the exact spelling: onNotification
         onNotification: notification => {
             notification.tracked = true;
-            root.latest = notification;
-            hideTimer.restart();
-        }
-    }
-
-    Timer {
-        id: hideTimer
-        interval: 5000
-        onTriggered: {
-            if (root.latest !== null)
-                root.latest.expire();
-            root.latest = null;
         }
     }
 
     PanelWindow {
-        visible: root.latest !== null
+        visible: server.trackedNotifications.values.length > 0
         anchors {
             top: true
             right: true
         }
 
+        margins {
+            top: 10
+            right: 18
+        }
+
         implicitWidth: 360
-        implicitHeight: 86
+        implicitHeight: stack.implicitHeight
         color: "transparent"
 
-        Rectangle {
-            anchors.fill: parent
-            color: "#80000000"
-            border.color: "#FFFFFF"
-            border.width: 1
+        Column {
+            id: stack
 
-            Column {
-                anchors.fill: parent
-                anchors.margins: 20
-                spacing: 2
+            spacing: 8
 
-                Text {
-                    width: parent.width
+            Repeater {
+                model: server.trackedNotifications
 
-                    font {
-                        family: "Satoshi Medium"
+                Rectangle {
+                    id: card
+
+                    required property var modelData
+
+                    width: 360
+                    height: 86
+
+                    color: "#80000000"
+                    border.color: "#FFFFFF"
+                    border.width: 1
+
+                    Timer {
+                        running: card.modelData !== null && card.modelData.urgency !== NotificationUrgency.Critical && !mouseArea.containsMouse
+                        interval: 5000
+                        onTriggered: {
+                            if (card.modelData !== null)
+                                card.modelData.expire();
+                        }
                     }
 
-                    elide: Text.ElideRight
-                    text: root.latest ? root.latest.summary : "No notifications"
-                    color: Colors.fg
-                    font.pixelSize: 20
-                }
+                    Column {
+                        anchors.fill: parent
+                        anchors.margins: 20
+                        spacing: 2
 
-                Text {
-                    width: parent.width
+                        Text {
+                            width: parent.width
 
-                    font {
-                        family: "Satoshi"
+                            font {
+                                family: "Satoshi Medium"
+                            }
+
+                            elide: Text.ElideRight
+                            text: card.modelData.summary
+                            color: Colors.fg
+                            font.pixelSize: 20
+                        }
+
+                        Text {
+                            width: parent.width
+
+                            font {
+                                family: "Satoshi"
+                            }
+
+                            elide: Text.ElideRight
+                            text: card.modelData.body
+                            color: Colors.fgMid
+                        }
                     }
 
-                    elide: Text.ElideRight
-                    text: root.latest ? root.latest.body : ""
-                    color: Colors.fgMid
+                    MouseArea {
+                        id: mouseArea
+
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        onClicked: card.modelData.dismiss()
+                    }
                 }
             }
         }

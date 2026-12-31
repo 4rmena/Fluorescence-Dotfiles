@@ -3,19 +3,11 @@ import Quickshell
 import Quickshell.Hyprland
 import "../../services"
 
-// The focused-window tile's model, split out of Bar.qml.
-//
-// The class cannot come from the Hyprland object graph on this build. The
-// shared WindowState service owns the raw-event records and the one-shot
-// startup clients seed, so the overview and this tile use the same live data.
 Scope {
     id: root
 
-    // Owned by WorkspaceState. When a special workspace is open the tile
-    // describes it, otherwise the focused normal workspace.
     property string specialName: ""
 
-    // false: app name only. The title path is kept because the record has it.
     property bool showTitle: false
     property bool overviewOpen: false
 
@@ -38,20 +30,15 @@ Scope {
         return WindowState.focusedWorkspaceName;
     }
 
-    // Windows believed to be on that workspace.
     readonly property var tileWindows: {
         return WindowState.windowsOn(tileWsName);
     }
 
-    // The focused address. `Hyprland.activeToplevel` is null on this build even
-    // with an obvious focus, so the address comes from `activewindowv2`.
     readonly property string winAddr: WindowState.focusedAddress
 
     readonly property string focusedAddr: {
         if (winAddr !== "" && tileWindows.indexOf(winAddr) >= 0)
             return winAddr;
-        // Before the first event, or when focus sits on another workspace, a
-        // lone window on this workspace is unambiguous.
         return tileWindows.length === 1 ? tileWindows[0] : "";
     }
 
@@ -64,7 +51,6 @@ Scope {
         return r && r.cls ? r.cls : "";
     }
 
-    // NEW: Resolve the raw window class to its .desktop entry's human-readable name.
     readonly property string appName: {
         if (winClass === "")
             return "";
@@ -72,16 +58,10 @@ Scope {
         if (entry && entry.name)
             return entry.name;
 
-        // Fallback for apps without a .desktop file (e.g., terminal TUIs or custom scripts):
-        // strip reverse-DNS prefixes like "com.mitchellh.ghostty" -> "ghostty"
         const parts = winClass.split(".");
         return parts.length > 1 ? parts[parts.length - 1] : winClass;
     }
 
-    // Empty string keeps the slot (and its width) in place while nothing is
-    // focused. Closing the focused window of several can blank the tile for one
-    // event; Hyprland fires `activewindowv2` for the window that inherits focus
-    // immediately afterwards.
     readonly property string tileText: {
         if (overviewOpen)
             return "Overview";

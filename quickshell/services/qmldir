@@ -5,3 +5,4 @@ singleton Colors 1.0 Colors.qml
 singleton WindowState 1.0 WindowState.qml
 singleton Motion 1.0 Motion.qml
 singleton Wallpaper 1.0 Wallpaper.qml
+singleton Notifs 1.0 Notifs.qml

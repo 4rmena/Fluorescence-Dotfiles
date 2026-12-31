@@ -8,24 +8,9 @@ import "../../services/"
 Scope {
     id: root
 
-    NotificationServer {
-        id: server
-        actionsSupported: true
-        bodySupported: true
-
-        // Note the exact spelling: onNotification
-        onNotification: notification => {
-            notification.tracked = true;
-
-            const soundDir = Quickshell.env("HOME") + "/.config/quickshell/assets/sounds/";
-            const soundFile = notification.urgency === NotificationUrgency.Critical ? soundDir + "critical.mp3" : soundDir + "normal.mp3";
-
-            Quickshell.execDetached(["pw-play", soundFile]);
-        }
-    }
 
     PanelWindow {
-        visible: server.trackedNotifications.values.length > 0
+        visible: Notifs.activeNotifications.values.length > 0
         anchors {
             top: true
             right: true
@@ -46,7 +31,7 @@ Scope {
             spacing: 8
 
             Repeater {
-                model: server.trackedNotifications
+                model: Notifs.activeNotifications
 
                 Rectangle {
                     id: card

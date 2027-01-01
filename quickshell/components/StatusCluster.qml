@@ -5,10 +5,6 @@ import Quickshell.Bluetooth
 import Quickshell.Networking
 import QtQuick.Shapes
 
-// Bluetooth, wifi and battery, shared by the bar and the lock so the two can
-// never disagree about charge state. Colours are injected: the bar uses
-// fg/fgMid/fgDim, the lock has its own set, and hardcoding either one would
-// force the other to drift.
 Row {
     id: root
 
@@ -18,10 +14,6 @@ Row {
     property real  gap:      25
     property int   yDefault: -1
 
-    // Sizes are injected like the colours, and for the same reason: this file is
-    // mounted from two Quickshell config roots (the bar and the lock), and the
-    // lock cannot import services/Look.qml, so the component must not depend on
-    // it. The defaults are what the lock uses; the bar passes its own.
     property int   fontSize:    16
     property int   iconSize:    18
     property int   percentSize: 14

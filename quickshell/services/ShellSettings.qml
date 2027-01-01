@@ -32,6 +32,9 @@ QtObject {
 
     property bool loaded: false
 
+    // ---- dashboard ----
+    property bool dashboardParallax: true
+
     // ---- clamps ----
     function clampGap(v)      { return Math.round(Math.max(10, Math.min(40, v))) }
     function clampAlive(v)    { return Math.round(Math.max(5000, Math.min(120000, v))) }
@@ -53,6 +56,7 @@ QtObject {
         root.barItemGap = root.defaultBarItemGap
         root.barSpecials = root.specialNames.slice()
         root.dashboardKeepAliveMs = root.defaultDashboardKeepAliveMs
+        root.dashboardParallax = true
         root.scheduleSave()
     }
 
@@ -67,7 +71,8 @@ QtObject {
         settingsFile.setText(JSON.stringify({
             barItemGap: root.barItemGap,
             barSpecials: root.barSpecials,
-            dashboardKeepAliveMs: root.dashboardKeepAliveMs
+            dashboardKeepAliveMs: root.dashboardKeepAliveMs,
+            dashboardParallax: root.dashboardParallax
         }, null, 2))
     }
 
@@ -110,6 +115,7 @@ QtObject {
             if (Array.isArray(s.barSpecials))
                 root.barSpecials = root.specialNames.filter(n => s.barSpecials.indexOf(n) >= 0)
             if (typeof s.dashboardKeepAliveMs === "number") root.dashboardKeepAliveMs = root.clampAlive(s.dashboardKeepAliveMs)
+            if (typeof s.dashboardParallax === "boolean") root.dashboardParallax = s.dashboardParallax
         } catch (e) {
             warned = true
             console.warn("ShellSettings: malformed shell-settings.json, using defaults: " + e)

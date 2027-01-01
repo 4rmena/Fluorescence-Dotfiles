@@ -77,7 +77,7 @@ PanelWindow {
     readonly property var chargeLimitCmd: ["sudo", "-n", "/usr/local/bin/charge-limit"]
 
     // ---- glyphs (Nerd Font) ----
-    readonly property string logoGlyph:   "\uf385"   // cachyOS
+    readonly property string logoGlyph:   "\uf303"   // cachyOS
     readonly property string shieldGlyph: "\uf132"   // fa-shield
 
     // =====================================================================

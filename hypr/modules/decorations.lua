@@ -24,8 +24,7 @@ hl.config({
     decoration = {
         rounding = 0,
 
-        dim_strength = 0.5,
-        dim_around = 0.1,
+        dim_strength = 0.2,
         dim_inactive = true,
         
         blur = { enabled = true,

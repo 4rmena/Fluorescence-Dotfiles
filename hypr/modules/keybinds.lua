@@ -258,6 +258,7 @@ end
 bind(sup("W"), run("qs ipc call wallpaperPicker toggle"))
 
 bind(sup("I"), run("qs ipc call dashboard toggle"))
+bind(sup("N"), run("qs ipc call notificationCenter toggle"))
 
 bind(sup("TAB"), function()
 	if not (hl.plugin and hl.plugin.scrolloverview) then

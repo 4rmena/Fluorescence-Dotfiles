@@ -22,10 +22,10 @@ import QtQuick
 QtObject {
     property real barScale: 0.95
 
-    readonly property int barText:  Math.round(16 * barScale)   // body text
-    readonly property int barIcon:  Math.round(18 * barScale)   // wifi, shield
+    readonly property int barText: Math.round(16 * barScale)   // body text
+    readonly property int barIcon: Math.round(18 * barScale)   // wifi, shield
     readonly property int barSmall: Math.round(14 * barScale)   // battery percentage
-    readonly property int barLogo:  Math.round(24 * barScale)   // nerd-font logo
+    readonly property int barLogo: Math.round(20 * barScale)   // nerd-font logo
 
     // The bolt and hold glyphs inside the battery cell are sized to that cell's
     // geometry rather than to type, so they live in StatusCluster and do not

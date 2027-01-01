@@ -44,6 +44,8 @@ Item {
     // Makes the Item Clickable + toggle
     MouseArea {
         anchors.fill: parent
+
+        cursorShape: Qt.PointingHandCursor
         onClicked: {
             root.toggled(!root.checked);
         }

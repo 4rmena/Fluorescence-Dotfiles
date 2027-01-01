@@ -8,9 +8,9 @@ import "../../services/"
 Scope {
     id: root
 
-
     PanelWindow {
         visible: Notifs.activeNotifications.values.length > 0
+
         anchors {
             top: true
             right: true
@@ -18,10 +18,10 @@ Scope {
 
         margins {
             top: 10
-            right: 18
+            right: 20
         }
 
-        implicitWidth: 360
+        implicitWidth: 380
         implicitHeight: stack.implicitHeight
         color: "transparent"
 
@@ -38,7 +38,7 @@ Scope {
 
                     required property var modelData
 
-                    width: 360
+                    width: 380
                     height: 86
 
                     color: "#80000000"

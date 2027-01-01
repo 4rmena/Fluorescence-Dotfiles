@@ -290,6 +290,17 @@ Item {
 
                     spacing: 8
 
+                    Text {
+                        id: wifiIconList
+
+                        anchors.leftMargin: wifiIcon.anchors.leftMargin
+                        anchors.verticalCenter: wifiIcon.anchors.verticalCenter
+
+                        font.pixelSize: 14
+                        text: wifiIcon.text
+                        color: Colors.fgMid
+                    }
+
                     // WiFi List
                     Text {
                         font {

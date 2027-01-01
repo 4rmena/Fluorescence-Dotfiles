@@ -2,7 +2,9 @@ pragma ComponentBehavior: Bound
 
 import Quickshell
 import Quickshell.Io
+import Quickshell.Wayland
 import QtQuick
+import QtQuick.Controls
 
 import "../../services/"
 
@@ -10,6 +12,42 @@ Scope {
     id: root
 
     property bool showing: false
+
+    onShowingChanged: {
+        if (showing)
+            root.resetToToday();
+    }
+
+    // Calendar Properties
+    property int currentMonth: new Date().getMonth()
+    property int currentYear: new Date().getFullYear()
+    property date selectedDate: new Date()
+
+    // Calendar Function
+    function previousMonth() {
+        if (currentMonth === Calendar.January) {
+            currentMonth = Calendar.December;
+            currentYear--;
+        } else {
+            currentMonth--;
+        }
+    }
+
+    function resetToToday() {
+        const now = new Date();
+        currentMonth = now.getMonth();
+        currentYear = now.getFullYear();
+        selectedDate = new Date();
+    }
+
+    function nextMonth() {
+        if (currentMonth === Calendar.December) {
+            currentMonth = Calendar.January;
+            currentYear++;
+        } else {
+            currentMonth++;
+        }
+    }
 
     IpcHandler {
         target: "notificationCenter"
@@ -25,6 +63,9 @@ Scope {
 
     PanelWindow {
         visible: root.showing
+
+        WlrLayershell.layer: WlrLayer.Overlay
+        WlrLayershell.namespace: "notification"
 
         anchors {
             top: true
@@ -45,16 +86,20 @@ Scope {
         Rectangle {
             anchors.fill: parent
 
-            color: "transparent"
+            color: "#80000000"
             border.width: 1
             border.color: Colors.fg
 
             ListView {
                 id: notifsList
-                anchors.fill: parent
+                anchors.top: parent.top
+                anchors.bottom: calendarBox.top
+                anchors.left: parent.left
+                anchors.right: parent.right
                 anchors.margins: 8
 
                 model: Notifs.historyModel
+                clip: true
 
                 spacing: 8
 
@@ -66,7 +111,7 @@ Scope {
                     width: notifsList.width
                     height: 86
 
-                    color: "#80000000"
+                    color: "transparent"
                     border.color: "#FFFFFF"
                     border.width: 1
 
@@ -77,28 +122,144 @@ Scope {
 
                         Text {
                             width: parent.width
-
-                            font {
-                                family: "Satoshi Medium"
-                            }
-
                             elide: Text.ElideRight
                             text: summary
                             color: Colors.fg
                             font.pixelSize: 20
+                            font.family: "Satoshi Medium"
                         }
 
                         Text {
                             width: parent.width
-
-                            font {
-                                family: "Satoshi"
-                            }
-
                             elide: Text.ElideRight
                             text: body
                             color: Colors.fgMid
+                            font.family: "Satoshi"
                         }
+                    }
+                }
+            }
+
+            // Calendar
+            Rectangle {
+                id: calendarBox
+                anchors.bottom: parent.bottom
+                anchors.left: parent.left
+                anchors.right: parent.right
+
+                height: 300
+
+                color: "transparent"
+                border.width: 1
+                border.color: Colors.fg
+
+                Item {
+                    id: calHeader
+                    anchors.top: parent.top
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.margins: 12
+                    height: 28
+
+                    Text {
+                        anchors.left: parent.left
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: "<"
+                        color: Colors.fg
+                        font.family: "Satoshi Medium"
+                        font.pixelSize: 16
+                        padding: 4
+
+                        MouseArea {
+                            anchors.fill: parent
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: root.previousMonth()
+                        }
+                    }
+
+                    Text {
+                        anchors.centerIn: parent
+                        text: Qt.locale("en_US").monthName(root.currentMonth, Locale.LongFormat) + " " + root.currentYear
+                        color: Colors.fg
+                        font.family: "Satoshi Medium"
+                        font.pixelSize: 16
+                    }
+
+                    Text {
+                        anchors.right: parent.right
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: ">"
+                        color: Colors.fg
+                        font.family: "Satoshi Medium"
+                        font.pixelSize: 16
+                        padding: 4
+
+                        MouseArea {
+                            anchors.fill: parent
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: root.nextMonth()
+                        }
+                    }
+                }
+
+                DayOfWeekRow {
+                    id: weekRow
+                    anchors.top: calHeader.bottom
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.topMargin: 8
+                    anchors.leftMargin: 12
+                    anchors.rightMargin: 12
+                    height: 22
+
+                    locale: monthGrid.locale
+
+                    delegate: Text {
+                        required property string shortName
+                        text: shortName
+                        color: Colors.fgMid
+                        font.family: "Satoshi"
+                        font.pixelSize: 12
+                        horizontalAlignment: Text.AlignHCenter
+                        verticalAlignment: Text.AlignVCenter
+                    }
+                }
+
+                MonthGrid {
+                    id: monthGrid
+                    anchors.top: weekRow.bottom
+                    anchors.bottom: parent.bottom
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.margins: 12
+                    anchors.topMargin: 4
+
+                    month: root.currentMonth
+                    year: root.currentYear
+                    locale: Qt.locale("en_US")
+
+                    delegate: Rectangle {
+                        required property var model
+                        readonly property bool isSelected: model.date.getDate() === root.selectedDate.getDate() && model.date.getMonth() === root.selectedDate.getMonth() && model.date.getFullYear() === root.selectedDate.getFullYear()
+
+                        color: isSelected ? Colors.fg : "transparent"
+                        border.width: model.today && !isSelected ? 1 : 0
+                        border.color: Colors.fg
+
+                        Text {
+                            anchors.centerIn: parent
+                            text: model.day
+                            color: parent.isSelected ? "#000000" : Colors.fg
+                            opacity: model.month === monthGrid.month ? 1.0 : 0.35
+                            font.family: model.today || parent.isSelected ? "Satoshi Medium" : "Satoshi"
+                            font.pixelSize: 13
+                        }
+                    }
+
+                    onClicked: date => {
+                        root.selectedDate = date;
+                        root.currentMonth = date.getMonth();
+                        root.currentYear = date.getFullYear();
                     }
                 }
             }

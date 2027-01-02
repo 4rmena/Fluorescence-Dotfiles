@@ -87,3 +87,9 @@ hl.layer_rule({
 	ignore_alpha = 0.20,
 	blur = true,
 })
+
+hl.layer_rule({
+	match = { namespace = "notificationCenter" },
+	ignore_alpha = 0.20,
+	blur = true,
+})

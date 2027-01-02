@@ -9,7 +9,7 @@ Scope {
     id: root
 
     PanelWindow {
-        visible: Notifs.activeNotifications.values.length > 0
+        visible: Notifs.activeNotifications.values.length > 0 && !Notifs.centerOpen
 
         anchors {
             top: true

@@ -7,6 +7,8 @@ import Quickshell.Services.Notifications
 Singleton {
     id: root
 
+    property bool centerOpen: false
+
     property alias activeNotifications: server.trackedNotifications
     property alias historyModel: notifsHistory
 

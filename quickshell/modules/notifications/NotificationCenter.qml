@@ -14,6 +14,8 @@ Scope {
     property bool showing: false
 
     onShowingChanged: {
+        Notifs.centerOpen = showing;
+
         if (showing)
             root.resetToToday();
     }
@@ -96,9 +98,12 @@ Scope {
                 anchors.top: parent.top
                 anchors.left: parent.left
                 anchors.right: parent.right
-                anchors.margins: 8
+                anchors.topMargin: 8
+                anchors.bottomMargin: 6
+                anchors.leftMargin: 12
+                anchors.rightMargin: 12
 
-                height: 28
+                height: 20
 
                 Text {
                     id: textHeader
@@ -106,18 +111,16 @@ Scope {
                     text: "Notifications"
                     color: Colors.fg
                     font.family: "Satoshi"
-                    font.pixelSize: 16
+                    font.pixelSize: 18
                     font.weight: Font.Medium
                 }
 
                 Text {
                     anchors.right: parent.right
 
-                    text: "Clear all"
+                    text: "\uf1f8"
                     color: textHeader.color
-                    font.family: textHeader.font.family
-                    font.pixelSize: textHeader.font.pixelSize
-                    font.weight: textHeader.font.weight
+                    font.pixelSize: 16
 
                     MouseArea {
                         anchors.fill: parent

@@ -5,6 +5,7 @@ import Quickshell.Io
 import Quickshell.Wayland
 import QtQuick
 import QtQuick.Controls
+import QtQuick.Effects
 
 import "../../services/"
 
@@ -67,7 +68,7 @@ Scope {
         visible: root.showing
 
         WlrLayershell.layer: WlrLayer.Overlay
-        WlrLayershell.namespace: "notification"
+        WlrLayershell.namespace: "notificationCenter"
 
         anchors {
             top: true
@@ -148,6 +149,8 @@ Scope {
                     id: notifsCard
                     required property string summary
                     required property string body
+                    required property string appIcon
+                    required property string image
 
                     width: notifsList.width
                     height: 86
@@ -156,15 +159,45 @@ Scope {
                     border.color: "#FFFFFF"
                     border.width: 1
 
+                    Image {
+                        id: icon
+                        anchors.left: parent.left
+                        anchors.leftMargin: 20
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: 32
+                        height: 32
+                        sourceSize: Qt.size(32, 32)
+                        visible: false
+
+                        readonly property string rawIcon: notifsCard.appIcon !== "" ? notifsCard.appIcon : notifsCard.image
+
+                        source: {
+                            if (rawIcon === "")
+                                return "";
+                            if (rawIcon.startsWith("/") || rawIcon.startsWith("file://") || rawIcon.startsWith("image://"))
+                                return rawIcon;
+                            return Quickshell.iconPath(rawIcon, "dialog-information");
+                        }
+                    }
+
+                    MultiEffect {
+                        anchors.fill: icon
+                        source: icon
+                        colorization: 1.0
+                        colorizationColor: Colors.fg
+                        visible: icon.status === Image.Ready
+                    }
+
                     Column {
                         anchors.fill: parent
                         anchors.margins: 20
+                        anchors.leftMargin: icon.status === Image.Ready ? (20 + icon.width + 16) : 20
                         spacing: 2
 
                         Text {
                             width: parent.width
                             elide: Text.ElideRight
-                            text: summary
+                            text: notifsCard.summary
                             color: Colors.fg
                             font.pixelSize: 20
                             font.family: "Satoshi Medium"
@@ -173,7 +206,7 @@ Scope {
                         Text {
                             width: parent.width
                             elide: Text.ElideRight
-                            text: body
+                            text: notifsCard.body
                             color: Colors.fgMid
                             font.family: "Satoshi"
                         }

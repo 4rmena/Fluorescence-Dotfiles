@@ -90,9 +90,47 @@ Scope {
             border.width: 1
             border.color: Colors.fg
 
+            Item {
+                id: listHeader
+
+                anchors.top: parent.top
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.margins: 8
+
+                height: 28
+
+                Text {
+                    id: textHeader
+
+                    text: "Notifications"
+                    color: Colors.fg
+                    font.family: "Satoshi"
+                    font.pixelSize: 16
+                    font.weight: Font.Medium
+                }
+
+                Text {
+                    anchors.right: parent.right
+
+                    text: "Clear all"
+                    color: textHeader.color
+                    font.family: textHeader.font.family
+                    font.pixelSize: textHeader.font.pixelSize
+                    font.weight: textHeader.font.weight
+
+                    MouseArea {
+                        anchors.fill: parent
+                        cursorShape: Qt.PointingHandCursor
+
+                        onClicked: Notifs.historyModel.clear()
+                    }
+                }
+            }
+
             ListView {
                 id: notifsList
-                anchors.top: parent.top
+                anchors.top: listHeader.bottom
                 anchors.bottom: calendarBox.top
                 anchors.left: parent.left
                 anchors.right: parent.right
